@@ -1,10 +1,14 @@
 // Rosedle, the game on /rosedle. One puzzle a day, counted from LAUNCH_DATE
-// in the player's own time zone, with each day's answer from answerFor(). Today's board and the player's stats are
-// kept in their browser, and the game still works if that storage is off.
+// in the player's own time zone, with each day's answer from answerFor().
+// Today's board and the player's stats are kept in their browser, and the
+// game still works if that storage is off. Players who join the family board
+// also keep a copy online (rosedle-sync.ts), so one code carries their streak
+// to every device they play on.
 import wordList from '../data/rosedle-words.txt?raw';
 import { ANSWER, LAUNCH_DATE, ROSEDLE, type Mark } from '../data/rosedle';
 import { DAILY_ANSWERS } from '../data/rosedle-answers';
 import { onPage, reducedMotion } from './page';
+import { cleanCode, sync, syncOn, type BoardRow, type Remote } from './rosedle-sync';
 
 const LENGTH = 5;
 const TRIES = 6;
@@ -30,10 +34,13 @@ export function answerFor(day: number) {
 // the AROSE-only tryout don't carry over.
 const GAME_KEY = 'rosedle-game-2';
 const STATS_KEY = 'rosedle-stats-2';
+// This device's place on the family board: the player's code and name.
+const SYNC_KEY = 'rosedle-sync-2';
 
 type Status = 'playing' | 'won' | 'lost';
 interface Game { day: number; guesses: string[]; status: Status }
 interface Stats { played: number; wins: number; streak: number; maxStreak: number; dist: number[]; lastWin: number; lastPlayed: number }
+interface Me { code: string; name: string }
 
 // Marks each letter of a guess. Letters that are in the right spot claim
 // their match first, so a repeated letter only lights up as many times as
@@ -79,28 +86,51 @@ function write(key: string, value: unknown) {
 	}
 }
 
-function loadGame(day: number): Game {
-	const saved = read<Game>(GAME_KEY);
-	const valid =
-		saved &&
-		saved.day === day &&
-		Array.isArray(saved.guesses) &&
-		saved.guesses.length <= TRIES &&
-		saved.guesses.every((g) => typeof g === 'string' && g.length === LENGTH);
-	if (!valid) return { day, guesses: [], status: 'playing' };
+// A saved board for the given day, checked and tidied, or null if it isn't one.
+function checkGame(saved: unknown, day: number): Game | null {
+	const g = saved as Partial<Game> | null;
+	if (!g || g.day !== day || !Array.isArray(g.guesses) || g.guesses.length > TRIES) return null;
+	if (!g.guesses.every((x) => typeof x === 'string' && /^[a-z]{5}$/.test(x))) return null;
 	const answer = answerFor(day);
-	const won = saved.guesses.includes(answer);
-	const status: Status = won ? 'won' : saved.guesses.length === TRIES ? 'lost' : 'playing';
-	return { day, guesses: saved.guesses.slice(0, won ? saved.guesses.indexOf(answer) + 1 : TRIES), status };
+	const won = g.guesses.includes(answer);
+	const status: Status = won ? 'won' : g.guesses.length === TRIES ? 'lost' : 'playing';
+	return { day, guesses: g.guesses.slice(0, won ? g.guesses.indexOf(answer) + 1 : TRIES), status };
+}
+
+function loadGame(day: number): Game {
+	return checkGame(read(GAME_KEY), day) ?? { day, guesses: [], status: 'playing' };
+}
+
+// Stats, checked and tidied, from this device or from the family board.
+function checkStats(saved: unknown): Stats {
+	const s: Stats = { played: 0, wins: 0, streak: 0, maxStreak: 0, dist: [0, 0, 0, 0, 0, 0], lastWin: 0, lastPlayed: 0 };
+	if (!saved || typeof saved !== 'object') return s;
+	const raw = saved as Record<string, unknown>;
+	for (const k of ['played', 'wins', 'streak', 'maxStreak', 'lastWin', 'lastPlayed'] as const) {
+		const v = raw[k];
+		if (typeof v === 'number' && Number.isInteger(v) && v >= 0) s[k] = v;
+	}
+	if (Array.isArray(raw.dist) && raw.dist.length === TRIES && raw.dist.every((v) => Number.isInteger(v) && v >= 0)) s.dist = [...(raw.dist as number[])];
+	return s;
 }
 
 function loadStats(): Stats {
-	const blank: Stats = { played: 0, wins: 0, streak: 0, maxStreak: 0, dist: [0, 0, 0, 0, 0, 0], lastWin: 0, lastPlayed: 0 };
-	const saved = read<Partial<Stats>>(STATS_KEY);
-	if (!saved) return blank;
-	const s = { ...blank, ...saved };
-	if (!Array.isArray(s.dist) || s.dist.length !== TRIES) s.dist = blank.dist;
-	return s;
+	return checkStats(read(STATS_KEY));
+}
+
+// Of two sets of stats for one player, the one with the most recent game,
+// or the most games if they last played the same day.
+function pickStats(mine: Stats, theirs: Stats) {
+	if (theirs.lastPlayed !== mine.lastPlayed) return theirs.lastPlayed > mine.lastPlayed ? theirs : mine;
+	return theirs.played > mine.played ? theirs : mine;
+}
+
+// Whether board a is further along than board b: finished beats unfinished,
+// then more guesses wins.
+function ahead(a: Game, b: Game) {
+	const done = (g: Game) => g.status !== 'playing';
+	if (done(a) !== done(b)) return done(a);
+	return a.guesses.length > b.guesses.length;
 }
 
 const RANK: Record<Mark, number> = { absent: 0, present: 1, correct: 2 };
@@ -127,9 +157,22 @@ onPage((signal) => {
 	const statsBox = document.getElementById('rd-stats') as HTMLDialogElement;
 	const shareMsg = statsBox.querySelector<HTMLElement>('[data-share-msg]')!;
 	const shareBox = statsBox.querySelector<HTMLTextAreaElement>('[data-share-text]')!;
+	// The Family board tab, when the site has a Supabase project set up.
+	const familyEl = syncOn ? statsBox.querySelector<HTMLElement>('[data-family]') : null;
+	const panelYou = statsBox.querySelector<HTMLElement>('#rd-panel-you')!;
+	const tabs = [...statsBox.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+	let me: Me | null = familyEl ? read<Me>(SYNC_KEY) : null;
+	if (me && (typeof me.code !== 'string' || typeof me.name !== 'string')) me = null;
+	let pushTimer = 0;
 
-	let game: Game;
-	let current = '';
+	// Set by startDay() before anything reads it.
+	let game!: Game;
+	// The row being typed: one letter (or '') per box, the box the next
+	// letter goes in, and whether the player chose that box themselves by
+	// tapping it or using the arrow keys.
+	let slots: string[] = Array(LENGTH).fill('');
+	let cursor = 0;
+	let picked = false;
 	let busy = false;
 	let toastTimer = 0;
 	let clockTimer = 0;
@@ -141,6 +184,7 @@ onPage((signal) => {
 		clearTimeout(toastTimer);
 		clearInterval(clockTimer);
 		clearInterval(dayTimer);
+		clearTimeout(pushTimer);
 	});
 
 	function toast(text: string, ms = 1600) {
@@ -199,7 +243,7 @@ onPage((signal) => {
 		for (let r = 0; r < TRIES; r++) {
 			const guess = game.guesses[r];
 			const marks = guess ? mark(guess) : null;
-			const letters = guess ?? (r === game.guesses.length ? current : '');
+			const letters = guess ? [...guess] : r === game.guesses.length ? slots : [];
 			tilesOf(r).forEach((t, i) => {
 				t.classList.remove('pop', 'flip', 'hop');
 				paintTile(t, letters[i] ?? '', marks?.[i]);
@@ -207,15 +251,17 @@ onPage((signal) => {
 			labelRow(r);
 		}
 		paintKeys();
+		paintCursor();
 	}
 
 	function startDay() {
 		const day = dayNumber();
 		game = loadGame(day);
-		current = '';
+		clearSlots();
 		busy = false;
 		numEl.textContent = `No. ${day}`;
 		paintBoard();
+		void pull();
 	}
 
 	function finish(fresh: boolean) {
@@ -234,6 +280,7 @@ onPage((signal) => {
 					s.streak = 0;
 				}
 				write(STATS_KEY, s);
+				push();
 			}
 		}
 		const msg = game.status === 'won' ? R.messages.wins[game.guesses.length - 1] : R.messages.lose.replace('{word}', answerFor(game.day).toUpperCase());
@@ -249,39 +296,95 @@ onPage((signal) => {
 		later(() => row.classList.remove('shake'), 600);
 	}
 
+	function clearSlots() {
+		slots = Array(LENGTH).fill('');
+		cursor = 0;
+		picked = false;
+	}
+
+	const rowFull = () => slots.every(Boolean);
+
+	// Outlines the box the next letter goes in. Once the row is full there's
+	// nowhere to type, so the outline only shows if the player picked a box.
+	function paintCursor() {
+		const active = game.status === 'playing' && !busy;
+		rows.forEach((row, r) =>
+			row.querySelectorAll<HTMLElement>('.rd-tile').forEach((t, i) => {
+				t.toggleAttribute('data-cursor', active && r === game.guesses.length && i === cursor && (picked || !rowFull()));
+			}),
+		);
+		board.toggleAttribute('data-picking', active);
+	}
+
+	// The first empty box after i, or else the first empty box in the row, or -1.
+	function nextEmpty(i: number) {
+		const after = slots.findIndex((x, j) => j > i && !x);
+		return after !== -1 ? after : slots.findIndex((x) => !x);
+	}
+
+	// Puts a letter in the chosen box, then moves on to the next empty one.
+	// With a full row and no box picked, extra letters are ignored, as before.
 	function type(letter: string) {
-		if (busy || game.status !== 'playing' || current.length >= LENGTH) return;
-		current += letter;
-		const tile = tilesOf(game.guesses.length)[current.length - 1];
+		if (busy || game.status !== 'playing') return;
+		if (rowFull() && !picked) return;
+		const i = cursor;
+		slots[i] = letter;
+		const tile = tilesOf(game.guesses.length)[i];
 		paintTile(tile, letter);
 		if (!reducedMotion()) {
 			tile.classList.remove('pop');
 			void tile.offsetWidth;
 			tile.classList.add('pop');
 		}
+		const next = nextEmpty(i);
+		cursor = next === -1 ? i : next;
+		picked = false;
+		paintCursor();
 	}
 
+	// Clears the chosen box, or if it's empty, the nearest letter to its left,
+	// the way a normal backspace works.
 	function erase() {
-		if (busy || game.status !== 'playing' || !current) return;
-		current = current.slice(0, -1);
-		paintTile(tilesOf(game.guesses.length)[current.length], '');
+		if (busy || game.status !== 'playing') return;
+		let i = cursor;
+		if (!slots[i]) {
+			i = cursor - 1;
+			while (i >= 0 && !slots[i]) i--;
+			if (i < 0) return;
+		}
+		slots[i] = '';
+		cursor = i;
+		picked = false;
+		paintTile(tilesOf(game.guesses.length)[i], '');
+		paintCursor();
+	}
+
+	// Moves the outline to a box in the row being typed.
+	function pick(i: number) {
+		if (busy || game.status !== 'playing') return;
+		cursor = Math.max(0, Math.min(LENGTH - 1, i));
+		picked = true;
+		paintCursor();
 	}
 
 	function submit() {
 		if (busy || game.status !== 'playing') return;
-		if (current.length < LENGTH) return (toast(R.messages.notEnough), shake());
-		if (!WORDS.has(current)) return (toast(R.messages.notAWord), shake());
+		const typed = slots.join('');
+		if (!rowFull()) return (toast(R.messages.notEnough), shake());
+		if (!WORDS.has(typed)) return (toast(R.messages.notAWord), shake());
 
-		const guess = current;
+		const guess = typed;
 		const r = game.guesses.length;
 		const marks = mark(guess);
 		game.guesses.push(guess);
-		current = '';
+		clearSlots();
 		if (guess === answerFor(game.day)) game.status = 'won';
 		else if (game.guesses.length === TRIES) game.status = 'lost';
 		write(GAME_KEY, game);
+		push();
 
 		busy = true;
+		paintCursor();
 		const still = reducedMotion();
 		const step = still ? 0 : FLIP_STEP;
 		const tiles = tilesOf(r);
@@ -297,6 +400,7 @@ onPage((signal) => {
 			tiles.forEach((t) => t.classList.remove('flip'));
 			paintKeys();
 			busy = false;
+			paintCursor();
 			labelRow(r);
 			announceEl.textContent = `${spoken(guess)}.`;
 			if (game.status === 'won' && !still) {
@@ -313,6 +417,8 @@ onPage((signal) => {
 		if (rolledOver()) return;
 		if (key === 'enter') submit();
 		else if (key === 'back') erase();
+		else if (key === 'arrowleft') pick(cursor - 1);
+		else if (key === 'arrowright') pick(cursor + 1);
 		else if (/^[a-z]$/.test(key)) type(key);
 	}
 
@@ -350,7 +456,10 @@ onPage((signal) => {
 		tickClock();
 		clearInterval(clockTimer);
 		clockTimer = window.setInterval(tickClock, 1000);
-		if (!statsBox.open) statsBox.showModal();
+		if (!statsBox.open) {
+			showTab('you');
+			statsBox.showModal();
+		}
 	}
 
 	function openHelp() {
@@ -404,11 +513,51 @@ onPage((signal) => {
 		(e) => {
 			const btn = (e.target as Element).closest<HTMLButtonElement>('[data-key]');
 			if (!btn) return;
+			// The tap that ends a press and hold on delete has already done its deleting.
+			if (btn.dataset.key === 'back' && performance.now() < skipBackUntil) {
+				btn.blur();
+				return;
+			}
 			press(btn.dataset.key!);
 			if ((e as MouseEvent).detail > 0) btn.blur();
 		},
 		{ signal },
 	);
+
+	// Press and hold the on-screen delete key to keep deleting, like a phone
+	// keyboard: after a short pause it clears a letter at a time until the
+	// finger lifts. A real keyboard's delete key already repeats on its own.
+	const HOLD_DELAY = 450; // ms before repeating starts
+	const HOLD_STEP = 110; // ms between deletes while held
+	const backKey = keys.get('back')!;
+	let holdTimer = 0;
+	let holding = false;
+	let skipBackUntil = 0;
+	const stopHold = () => {
+		clearTimeout(holdTimer);
+		clearInterval(holdTimer);
+		holdTimer = 0;
+		if (holding) skipBackUntil = performance.now() + 500;
+		holding = false;
+	};
+	backKey.addEventListener(
+		'pointerdown',
+		(e) => {
+			if (e.button !== 0) return;
+			stopHold();
+			skipBackUntil = 0;
+			holdTimer = window.setTimeout(() => {
+				holding = true;
+				press('back');
+				holdTimer = window.setInterval(() => press('back'), HOLD_STEP);
+			}, HOLD_DELAY);
+		},
+		{ signal },
+	);
+	for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) backKey.addEventListener(type, stopHold, { signal });
+	// Keep a long press from opening the phone's copy menu.
+	backKey.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+	signal.addEventListener('abort', stopHold);
 
 	document.addEventListener(
 		'keydown',
@@ -422,10 +571,22 @@ onPage((signal) => {
 			// Typing means playing: move focus off a button so Enter submits.
 			if (/^[a-z]$/.test(key) && onControl) board.focus({ preventScroll: true });
 			else if (onControl && (key === 'enter' || key === ' ')) return;
-			if (key === 'enter' || key === 'back' || /^[a-z]$/.test(key)) {
+			if (key === 'enter' || key === 'back' || key === 'arrowleft' || key === 'arrowright' || /^[a-z]$/.test(key)) {
 				e.preventDefault();
 				press(key);
 			}
+		},
+		{ signal },
+	);
+
+	// Tapping a box in the row being typed picks where the next letter goes.
+	board.addEventListener(
+		'click',
+		(e) => {
+			const tile = (e.target as Element).closest<HTMLElement>('.rd-tile');
+			const row = tile?.parentElement as HTMLElement | undefined;
+			if (!tile || !row || rows.indexOf(row) !== game.guesses.length) return;
+			pick([...row.children].indexOf(tile));
 		},
 		{ signal },
 	);
@@ -448,7 +609,253 @@ onPage((signal) => {
 		return true;
 	}
 	dayTimer = window.setInterval(rolledOver, 60000);
-	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && rolledOver(), { signal });
+	// Coming back to the tab also picks up anything played on another device.
+	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && !rolledOver() && void pull(), { signal });
+
+	// Family board and sync codes. Everything here is skipped when the site
+	// has no Supabase project, and any call that fails leaves the game as is.
+
+	// Sends this device's stats and board up, a moment after the last change.
+	function push() {
+		if (!me) return;
+		const code = me.code;
+		clearTimeout(pushTimer);
+		pushTimer = window.setTimeout(() => void sync.save(code, loadStats(), game).catch(() => {}), 400);
+	}
+
+	// Brings in what this player did on their other devices, and sends up
+	// anything this device has that the copy online doesn't.
+	async function pull() {
+		if (!me) return;
+		const mine = me;
+		let remote: Remote | null;
+		try {
+			remote = await sync.get(mine.code);
+		} catch {
+			return;
+		}
+		if (signal.aborted || me !== mine) return;
+		if (!remote) return forget();
+		if (remote.name && remote.name !== mine.name) {
+			me = { ...mine, name: remote.name };
+			write(SYNC_KEY, me);
+		}
+		const local = loadStats();
+		const theirs = checkStats(remote.stats);
+		const stats = pickStats(local, theirs);
+		if (stats !== local) write(STATS_KEY, stats);
+		const theirGame = checkGame(remote.game, game.day);
+		let adopted = false;
+		if (theirGame && !busy && ahead(theirGame, game)) {
+			game = theirGame;
+			clearSlots();
+			write(GAME_KEY, game);
+			paintBoard();
+			adopted = true;
+		}
+		if (adopted && game.status !== 'playing') finish(false);
+		else if (statsBox.open) renderStats();
+		if (JSON.stringify(stats) !== JSON.stringify(theirs) || JSON.stringify(game) !== JSON.stringify(theirGame)) push();
+	}
+
+	function forget() {
+		me = null;
+		try {
+			localStorage.removeItem(SYNC_KEY);
+		} catch {
+			// Nothing saved to remove.
+		}
+		renderFamily();
+	}
+
+	function showTab(which: 'you' | 'family') {
+		if (!familyEl) return;
+		tabs.forEach((t) => {
+			const on = t.dataset.tab === which;
+			t.setAttribute('aria-selected', String(on));
+			t.tabIndex = on ? 0 : -1;
+		});
+		panelYou.hidden = which !== 'you';
+		familyEl.hidden = which !== 'family';
+		if (which === 'family') {
+			renderFamily();
+			void pull();
+			void loadBoard();
+		}
+	}
+
+	function familyMsg(text: string) {
+		if (familyEl) familyEl.querySelector('[data-family-msg]')!.textContent = text;
+	}
+
+	// Shows the join forms to someone new, or the board and their code to a member.
+	function renderFamily() {
+		if (!familyEl) return;
+		familyEl.querySelector<HTMLElement>('[data-family-join]')!.hidden = Boolean(me);
+		familyEl.querySelector<HTMLElement>('[data-family-board]')!.hidden = !me;
+		if (me) familyEl.querySelector('[data-my-code]')!.textContent = me.code;
+	}
+
+	async function loadBoard() {
+		if (!familyEl || !me) return;
+		familyMsg(R.family.loading);
+		try {
+			const list = await sync.board();
+			if (signal.aborted) return;
+			drawBoard(Array.isArray(list) ? list : []);
+			familyMsg('');
+		} catch {
+			familyMsg(R.family.offline);
+		}
+	}
+
+	// Today's finishers first, fewest guesses on top, then everyone else by streak.
+	function drawBoard(list: BoardRow[]) {
+		const body = familyEl!.querySelector('[data-family-rows]')!;
+		body.replaceChildren();
+		const day = game.day;
+		const today = (r: BoardRow) => (r.game_day !== day ? 8 : r.game_status === 'won' ? r.game_guesses : r.game_status === 'lost' ? 7 : 8);
+		const streakOf = (r: BoardRow) => (r.last_win >= day - 1 ? r.streak : 0);
+		const sorted = [...list].sort((a, b) => today(a) - today(b) || streakOf(b) - streakOf(a) || a.name.localeCompare(b.name));
+		if (!sorted.length) {
+			const tr = document.createElement('tr');
+			const td = document.createElement('td');
+			td.colSpan = 4;
+			td.textContent = R.family.empty;
+			tr.append(td);
+			body.append(tr);
+			return;
+		}
+		for (const r of sorted.slice(0, 60)) {
+			const tr = document.createElement('tr');
+			const isMe = Boolean(me) && r.name.toLowerCase() === me!.name.toLowerCase();
+			if (isMe) tr.dataset.me = '';
+			const t = today(r);
+			const name = document.createElement('th');
+			name.scope = 'row';
+			name.textContent = r.name;
+			if (isMe) {
+				const you = document.createElement('span');
+				you.className = 'rd-you';
+				you.textContent = ` (${R.family.you})`;
+				name.append(you);
+			}
+			const cells = [t <= TRIES ? `${t}/${TRIES}` : t === 7 ? `X/${TRIES}` : R.family.notYet, String(streakOf(r)), String(r.played ? Math.round((r.wins / r.played) * 100) : 0)];
+			tr.append(name, ...cells.map((text, i) => {
+				const td = document.createElement('td');
+				td.textContent = text;
+				if (i === 0 && t === 8) td.className = 'rd-notyet';
+				return td;
+			}));
+			body.append(tr);
+		}
+	}
+
+	if (familyEl) {
+		tabs.forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab === 'family' ? 'family' : 'you'), { signal }));
+		statsBox.querySelector('[role="tablist"]')!.addEventListener(
+			'keydown',
+			(e) => {
+				const k = (e as KeyboardEvent).key;
+				if (k !== 'ArrowLeft' && k !== 'ArrowRight') return;
+				const next = tabs.find((t) => t.getAttribute('aria-selected') !== 'true')!;
+				showTab(next.dataset.tab === 'family' ? 'family' : 'you');
+				next.focus();
+			},
+			{ signal },
+		);
+		statsBox.querySelector('[data-to-family]')?.addEventListener('click', () => showTab('family'), { signal });
+
+		familyEl.querySelector('[data-join-form]')!.addEventListener(
+			'submit',
+			async (e) => {
+				e.preventDefault();
+				const form = e.currentTarget as HTMLFormElement;
+				const input = form.querySelector('input')!;
+				const btn = form.querySelector('button')!;
+				const name = input.value.trim().replace(/\s+/g, ' ');
+				if (!name) return;
+				btn.disabled = true;
+				familyMsg(R.family.joining);
+				try {
+					const code = await sync.join(name);
+					me = { code, name };
+					write(SYNC_KEY, me);
+					await sync.save(code, loadStats(), game).catch(() => {});
+					input.value = '';
+					renderFamily();
+					await loadBoard();
+				} catch {
+					familyMsg(R.family.joinFailed);
+				} finally {
+					btn.disabled = false;
+				}
+			},
+			{ signal },
+		);
+
+		familyEl.querySelector('[data-code-form]')!.addEventListener(
+			'submit',
+			async (e) => {
+				e.preventDefault();
+				const form = e.currentTarget as HTMLFormElement;
+				const input = form.querySelector('input')!;
+				const btn = form.querySelector('button')!;
+				const code = cleanCode(input.value);
+				if (!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(code)) return familyMsg(R.family.badCode);
+				btn.disabled = true;
+				familyMsg(R.family.loading);
+				try {
+					const remote = await sync.get(code);
+					if (!remote) return familyMsg(R.family.badCode);
+					me = { code, name: remote.name };
+					write(SYNC_KEY, me);
+					input.value = '';
+					await pull();
+					renderFamily();
+					renderStats();
+					await loadBoard();
+				} catch {
+					familyMsg(R.family.offline);
+				} finally {
+					btn.disabled = false;
+				}
+			},
+			{ signal },
+		);
+
+		const copyBtn = familyEl.querySelector<HTMLButtonElement>('[data-copy-code]')!;
+		copyBtn.addEventListener(
+			'click',
+			async () => {
+				if (!me) return;
+				try {
+					await navigator.clipboard.writeText(me.code);
+					copyBtn.textContent = R.family.copied;
+					later(() => (copyBtn.textContent = R.family.copy), 2000);
+				} catch {
+					// Copying is blocked here, so select the code for a manual copy.
+					const range = document.createRange();
+					range.selectNodeContents(familyEl.querySelector('[data-my-code]')!);
+					const sel = window.getSelection();
+					sel?.removeAllRanges();
+					sel?.addRange(range);
+				}
+			},
+			{ signal },
+		);
+
+		familyEl.querySelector('[data-leave]')!.addEventListener(
+			'click',
+			() => {
+				const code = me?.code ?? '';
+				forget();
+				familyMsg(R.family.signedOut.replace('{code}', code));
+			},
+			{ signal },
+		);
+		renderFamily();
+	}
 
 	startDay();
 	if (game.status !== 'playing') finish(false);
