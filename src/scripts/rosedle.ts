@@ -167,7 +167,12 @@ onPage((signal) => {
 
 	// Set by startDay() before anything reads it.
 	let game!: Game;
-	let current = '';
+	// The row being typed: one letter (or '') per box, the box the next
+	// letter goes in, and whether the player chose that box themselves by
+	// tapping it or using the arrow keys.
+	let slots: string[] = Array(LENGTH).fill('');
+	let cursor = 0;
+	let picked = false;
 	let busy = false;
 	let toastTimer = 0;
 	let clockTimer = 0;
@@ -238,7 +243,7 @@ onPage((signal) => {
 		for (let r = 0; r < TRIES; r++) {
 			const guess = game.guesses[r];
 			const marks = guess ? mark(guess) : null;
-			const letters = guess ?? (r === game.guesses.length ? current : '');
+			const letters = guess ? [...guess] : r === game.guesses.length ? slots : [];
 			tilesOf(r).forEach((t, i) => {
 				t.classList.remove('pop', 'flip', 'hop');
 				paintTile(t, letters[i] ?? '', marks?.[i]);
@@ -246,12 +251,13 @@ onPage((signal) => {
 			labelRow(r);
 		}
 		paintKeys();
+		paintCursor();
 	}
 
 	function startDay() {
 		const day = dayNumber();
 		game = loadGame(day);
-		current = '';
+		clearSlots();
 		busy = false;
 		numEl.textContent = `No. ${day}`;
 		paintBoard();
@@ -290,40 +296,95 @@ onPage((signal) => {
 		later(() => row.classList.remove('shake'), 600);
 	}
 
+	function clearSlots() {
+		slots = Array(LENGTH).fill('');
+		cursor = 0;
+		picked = false;
+	}
+
+	const rowFull = () => slots.every(Boolean);
+
+	// Outlines the box the next letter goes in. Once the row is full there's
+	// nowhere to type, so the outline only shows if the player picked a box.
+	function paintCursor() {
+		const active = game.status === 'playing' && !busy;
+		rows.forEach((row, r) =>
+			row.querySelectorAll<HTMLElement>('.rd-tile').forEach((t, i) => {
+				t.toggleAttribute('data-cursor', active && r === game.guesses.length && i === cursor && (picked || !rowFull()));
+			}),
+		);
+		board.toggleAttribute('data-picking', active);
+	}
+
+	// The first empty box after i, or else the first empty box in the row, or -1.
+	function nextEmpty(i: number) {
+		const after = slots.findIndex((x, j) => j > i && !x);
+		return after !== -1 ? after : slots.findIndex((x) => !x);
+	}
+
+	// Puts a letter in the chosen box, then moves on to the next empty one.
+	// With a full row and no box picked, extra letters are ignored, as before.
 	function type(letter: string) {
-		if (busy || game.status !== 'playing' || current.length >= LENGTH) return;
-		current += letter;
-		const tile = tilesOf(game.guesses.length)[current.length - 1];
+		if (busy || game.status !== 'playing') return;
+		if (rowFull() && !picked) return;
+		const i = cursor;
+		slots[i] = letter;
+		const tile = tilesOf(game.guesses.length)[i];
 		paintTile(tile, letter);
 		if (!reducedMotion()) {
 			tile.classList.remove('pop');
 			void tile.offsetWidth;
 			tile.classList.add('pop');
 		}
+		const next = nextEmpty(i);
+		cursor = next === -1 ? i : next;
+		picked = false;
+		paintCursor();
 	}
 
+	// Clears the chosen box, or if it's empty, the nearest letter to its left,
+	// the way a normal backspace works.
 	function erase() {
-		if (busy || game.status !== 'playing' || !current) return;
-		current = current.slice(0, -1);
-		paintTile(tilesOf(game.guesses.length)[current.length], '');
+		if (busy || game.status !== 'playing') return;
+		let i = cursor;
+		if (!slots[i]) {
+			i = cursor - 1;
+			while (i >= 0 && !slots[i]) i--;
+			if (i < 0) return;
+		}
+		slots[i] = '';
+		cursor = i;
+		picked = false;
+		paintTile(tilesOf(game.guesses.length)[i], '');
+		paintCursor();
+	}
+
+	// Moves the outline to a box in the row being typed.
+	function pick(i: number) {
+		if (busy || game.status !== 'playing') return;
+		cursor = Math.max(0, Math.min(LENGTH - 1, i));
+		picked = true;
+		paintCursor();
 	}
 
 	function submit() {
 		if (busy || game.status !== 'playing') return;
-		if (current.length < LENGTH) return (toast(R.messages.notEnough), shake());
-		if (!WORDS.has(current)) return (toast(R.messages.notAWord), shake());
+		const typed = slots.join('');
+		if (!rowFull()) return (toast(R.messages.notEnough), shake());
+		if (!WORDS.has(typed)) return (toast(R.messages.notAWord), shake());
 
-		const guess = current;
+		const guess = typed;
 		const r = game.guesses.length;
 		const marks = mark(guess);
 		game.guesses.push(guess);
-		current = '';
+		clearSlots();
 		if (guess === answerFor(game.day)) game.status = 'won';
 		else if (game.guesses.length === TRIES) game.status = 'lost';
 		write(GAME_KEY, game);
 		push();
 
 		busy = true;
+		paintCursor();
 		const still = reducedMotion();
 		const step = still ? 0 : FLIP_STEP;
 		const tiles = tilesOf(r);
@@ -339,6 +400,7 @@ onPage((signal) => {
 			tiles.forEach((t) => t.classList.remove('flip'));
 			paintKeys();
 			busy = false;
+			paintCursor();
 			labelRow(r);
 			announceEl.textContent = `${spoken(guess)}.`;
 			if (game.status === 'won' && !still) {
@@ -355,6 +417,8 @@ onPage((signal) => {
 		if (rolledOver()) return;
 		if (key === 'enter') submit();
 		else if (key === 'back') erase();
+		else if (key === 'arrowleft') pick(cursor - 1);
+		else if (key === 'arrowright') pick(cursor + 1);
 		else if (/^[a-z]$/.test(key)) type(key);
 	}
 
@@ -467,10 +531,22 @@ onPage((signal) => {
 			// Typing means playing: move focus off a button so Enter submits.
 			if (/^[a-z]$/.test(key) && onControl) board.focus({ preventScroll: true });
 			else if (onControl && (key === 'enter' || key === ' ')) return;
-			if (key === 'enter' || key === 'back' || /^[a-z]$/.test(key)) {
+			if (key === 'enter' || key === 'back' || key === 'arrowleft' || key === 'arrowright' || /^[a-z]$/.test(key)) {
 				e.preventDefault();
 				press(key);
 			}
+		},
+		{ signal },
+	);
+
+	// Tapping a box in the row being typed picks where the next letter goes.
+	board.addEventListener(
+		'click',
+		(e) => {
+			const tile = (e.target as Element).closest<HTMLElement>('.rd-tile');
+			const row = tile?.parentElement as HTMLElement | undefined;
+			if (!tile || !row || rows.indexOf(row) !== game.guesses.length) return;
+			pick([...row.children].indexOf(tile));
 		},
 		{ signal },
 	);
@@ -532,7 +608,7 @@ onPage((signal) => {
 		let adopted = false;
 		if (theirGame && !busy && ahead(theirGame, game)) {
 			game = theirGame;
-			current = '';
+			clearSlots();
 			write(GAME_KEY, game);
 			paintBoard();
 			adopted = true;

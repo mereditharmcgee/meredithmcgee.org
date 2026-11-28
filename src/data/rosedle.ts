@@ -28,6 +28,7 @@ export const ROSEDLE = {
 			{ word: 'thorn', index: 3, mark: 'present' as Mark, text: 'R is in the word, but in a different spot.' },
 			{ word: 'petal', index: 4, mark: 'absent' as Mark, text: 'L is not in the word at all.' },
 		],
+		tap: 'Tap any box in your row to choose where the next letter goes.',
 		outro: 'A new Rosedle comes out every day at midnight.',
 	},
 
