@@ -513,11 +513,51 @@ onPage((signal) => {
 		(e) => {
 			const btn = (e.target as Element).closest<HTMLButtonElement>('[data-key]');
 			if (!btn) return;
+			// The tap that ends a press and hold on delete has already done its deleting.
+			if (btn.dataset.key === 'back' && performance.now() < skipBackUntil) {
+				btn.blur();
+				return;
+			}
 			press(btn.dataset.key!);
 			if ((e as MouseEvent).detail > 0) btn.blur();
 		},
 		{ signal },
 	);
+
+	// Press and hold the on-screen delete key to keep deleting, like a phone
+	// keyboard: after a short pause it clears a letter at a time until the
+	// finger lifts. A real keyboard's delete key already repeats on its own.
+	const HOLD_DELAY = 450; // ms before repeating starts
+	const HOLD_STEP = 110; // ms between deletes while held
+	const backKey = keys.get('back')!;
+	let holdTimer = 0;
+	let holding = false;
+	let skipBackUntil = 0;
+	const stopHold = () => {
+		clearTimeout(holdTimer);
+		clearInterval(holdTimer);
+		holdTimer = 0;
+		if (holding) skipBackUntil = performance.now() + 500;
+		holding = false;
+	};
+	backKey.addEventListener(
+		'pointerdown',
+		(e) => {
+			if (e.button !== 0) return;
+			stopHold();
+			skipBackUntil = 0;
+			holdTimer = window.setTimeout(() => {
+				holding = true;
+				press('back');
+				holdTimer = window.setInterval(() => press('back'), HOLD_STEP);
+			}, HOLD_DELAY);
+		},
+		{ signal },
+	);
+	for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) backKey.addEventListener(type, stopHold, { signal });
+	// Keep a long press from opening the phone's copy menu.
+	backKey.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+	signal.addEventListener('abort', stopHold);
 
 	document.addEventListener(
 		'keydown',
