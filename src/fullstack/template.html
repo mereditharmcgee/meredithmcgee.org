@@ -523,7 +523,16 @@ button.wl{min-height:44px;padding:0 4px}
 .secbody .st-pull .pl{animation:none}
 .sec > summary .rv small{font:600 .78em/1.2 var(--font-body);font-variation-settings:normal;margin-left:.35em}
 .sec > summary .rv small.blk{display:block;margin:2px 0 0}
+.cardshare{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:12px}
+.cardshare .btn{min-width:200px}
+.cardshare .small{text-align:center;max-width:100%}
+.cardshare .small:empty{display:none}
+.sh-link{display:block;width:min(100%,320px);margin:6px auto 0;padding:8px 10px;border:1.5px solid var(--muted);border-radius:var(--radius-sm);background:#fff;color:var(--ink);font:15px/1.3 var(--font-body)}
 .cardlook{text-align:center;margin-top:0}
+.start.shared h1.sh-h{font-size:clamp(24px,7vw,30px);line-height:1.1}
+.shared .sh-card{margin-top:16px}
+.shared .card{width:min(100%,400px,calc((100vh - 270px)*.8));width:min(100%,400px,calc((100dvh - 270px)*.8))}
+.shared .lead{margin-top:16px}
 .cardlook .ghost{color:var(--brand);font-weight:700;text-align:center}
 .ch-look{margin-top:12px}
 .ch-look .btn{min-height:44px;padding:8px 14px;font-size:16px}
@@ -1294,6 +1303,66 @@ VIEW.start=function(){
 VIEW.resume=function(){
  return'<div class="start resume"><h1 tabindex="-1">'+esc(UI.title)+'</h1><p class="lead">'+esc(fmt(UI.resume,{n:itemsBefore(S.step)}))+'</p>'+
   '<button class="btn" data-act="continue">'+esc(UI.continue)+'</button><button class="ghost" data-act="restart">'+esc(UI.restart)+'</button></div>'};
+/* ---------- sharing a card ----------
+   Share my stack makes a link to this page with the card's own facts packed into the part after the #, which a browser
+   never sends to a server. Opening the link shows that card, read only, with a way to take the quiz. The link carries
+   only what the card shows (the name, the six bands and the person's look), never the answers behind them.
+   What arrives in a link is checked piece by piece before anything is drawn, and a link that does not check out is ignored. */
+const b64e=t=>btoa(unescape(encodeURIComponent(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=t=>decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/'))));
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+function sharePack(){
+ const r=R,L=r.letters.pairs,w=r.work,wt=w.top||w.tops[0],b=r.big5,bt=b.strongest||big5Top(b);
+ return{v:1,n:S.name,k:cleanLook(S.look),
+  l:Object.keys(L).map(pr=>L[pr].letter+(pairOpen(L[pr])?'?':'')).join(''),
+  e:ennMine(r.enneagram),
+  w:[w.top||'',(w.tops||[]).slice(0,2),D.WORK.filter(q=>wt in q).map(q=>S.ans.work[q.id].most===wt?'m':S.ans.work[q.id].least===wt?'l':'-').join('')],
+  p:[r.pressure.kind,r.pressure.styles.join(''),r.pressure.tied?1:0],
+  b:[b.strongest||'',bt||'',bt?Math.round(b.traits[bt].mean*1000)/1000:0],
+  a:[r.aesthetic.words,S.ans.aes['A-1']||'']}}
+const shareURL=()=>location.href.split('#')[0]+'#s='+b64e(JSON.stringify(sharePack()));
+// a link's contents, checked. Returns what the card needs in the shape the card reads, or null.
+function shareUnpack(code){
+ try{
+  const d=JSON.parse(b64d(code)),str=x=>typeof x==='string',arr=Array.isArray;
+  if(!d||typeof d!=='object'||d.v!==1)return null;
+  const name=str(d.n)?d.n.replace(/\s+/g,' ').trim().slice(0,30):'';
+  if(!str(d.l)||!/^[EI]\??[SN]\??[TF]\??[JP]\??$/.test(d.l))return null;
+  const lt=d.l.match(/[A-Z]\??/g),pairs={};
+  ['EI','SN','TF','JP'].forEach((pr,i)=>pairs[pr]={letter:lt[i][0],label:lt[i].length>1?'close':'clear',settled:false});
+  if(!arr(d.e)||d.e.length<1||d.e.length>2||!d.e.every(t=>Number.isInteger(t)&&t>=1&&t<=9)||d.e[0]===d.e[1])return null;
+  const W=D.ARCHETYPES;
+  if(!arr(d.w)||d.w.length!==3||!(d.w[0]===''||W.includes(d.w[0]))||!arr(d.w[1])||d.w[1].length>2||!d.w[1].every(x=>W.includes(x))||!str(d.w[2])||!/^[ml-]{0,8}$/.test(d.w[2]))return null;
+  const top=d.w[0]||null,tops=d.w[1].length?d.w[1].slice():(top?[top]:[]);
+  if(!tops.length)return null;
+  if(!arr(d.p)||d.p.length!==3||!['single','blend','leans','mixed'].includes(d.p[0])||!str(d.p[1])||!/^[ABCD]{0,2}$/.test(d.p[1])||(d.p[1].length===2&&d.p[1][0]===d.p[1][1]))return null;
+  const kind=d.p[0],styles=d.p[1].split('');
+  if(styles.length!==(kind==='mixed'?0:kind==='blend'?2:1))return null;
+  const tied=kind==='blend'&&d.p[2]===1;
+  const adjective=(kind==='single'||kind==='leans'||(kind==='blend'&&!tied))?D.PRESSURE_TEXT[styles[0]][0]:null;
+  const T=D.BIG5_ORDER;
+  if(!arr(d.b)||d.b.length!==3||!(d.b[0]===''||T.includes(d.b[0]))||!(d.b[1]===''||T.includes(d.b[1]))||typeof d.b[2]!=='number'||!(d.b[2]>=0&&d.b[2]<=5))return null;
+  if(d.b[0]&&d.b[0]!==d.b[1])return null;
+  const traits={};T.forEach(t=>traits[t]={mean:t===d.b[1]?d.b[2]:3,read:t===d.b[1],z:t===d.b[1]?1:0});
+  const WORDS=(D.AES.filter(q=>q.kind==='words')[0]||{}).words||{},PALS=D.AES[0].palettes||{};
+  if(!arr(d.a)||d.a.length!==2||!arr(d.a[0])||d.a[0].length>3||!d.a[0].every(x=>str(x)&&own(WORDS,x))||!str(d.a[1])||!(d.a[1]===''||own(PALS,d.a[1])))return null;
+  const r={letters:{code:lt.map(x=>x[0]).join(''),pairs:pairs},
+   enneagram:d.e.length>1?{type:d.e[0],torn:'split',pair:d.e.slice()}:{type:d.e[0],torn:null,pair:null},
+   work:{top:top,tops:tops},pressure:{kind:kind,styles:styles,tied:tied,adjective:adjective},
+   big5:{strongest:d.b[0]||null,traits:traits},aesthetic:{words:d.a[0].slice()}};
+  r.profile_name=top?(adjective?'The '+adjective+' '+top:'The '+top):null;
+  const wt=top||tops[0],ans={work:{},aes:{'A-1':d.a[1]}};
+  D.WORK.filter(q=>wt in q).forEach((q,i)=>{const m=d.w[2][i];ans.work[q.id]=m==='m'?{most:wt}:m==='l'?{least:wt}:{}});
+  return{name:name,look:cleanLook(d.k),r:r,ans:ans};
+ }catch(e){return null}}
+function readShare(){const m=/[#&]s=([A-Za-z0-9_-]{16,4000})$/.exec(location.hash||'');return m?shareUnpack(m[1]):null}
+// the card draws from the taker's own stored answers in a few places, so for a shared card those are stood in for while it is drawn
+function sharedCard(sh){const mine=S;S={name:sh.name,look:sh.look,ans:sh.ans,typed:{}};try{return cardHTML(sh.r)}finally{S=mine}}
+VIEW.shared=function(){
+ const sh=ui.shared,H=D.SHARE;
+ return'<div class="start shared"><h1 class="sh-h" tabindex="-1">'+esc(sh.name?fmt(H.from,{name:sh.name}):H.from_noname)+'</h1>'+
+  '<div class="sh-card">'+safe(()=>sharedCard(sh))+'</div><p class="lead">'+esc(UI.lead)+'</p>'+
+  '<button class="btn" data-act="sharetake" data-fk="sharetake">'+esc(S.finished?H.mine:H.take)+'</button></div>'};
 VIEW.item=function(st){return ITEM[st.kind](st)};
 const ITEM={};
 ITEM.trait=function(st){
@@ -1576,7 +1645,10 @@ const personAlt=(work,style,look)=>'The '+charKey(work,style)+': '+PEOPLE[work].
    The names here are read out by screen readers and never printed. */
 const SKINS=['#f2d3b8','#e0b08a','#d9a37a','#c98d62','#b97a4e','#8a5a3c','#6b4630','#4e3222'];
 // name, colour, and a brow colour where the hair colour itself is too light or too bright to read as a brow
-const HCOLS=[['Black','#1c1517'],['Dark brown','#3a2417'],['Brown','#6b3a22'],['Auburn','#8e3a1e','#6a2a15'],['Red','#b9502b','#7d3319'],['Blonde','#e8c55a','#8a6a34'],['Gray','#8a8794'],['White','#d8d6d2','#8a8794']];
+const HCOLS=[['Black','#1c1517'],['Dark brown','#3a2417'],['Brown','#6b3a22'],['Auburn','#8e3a1e','#6a2a15'],['Red','#b9502b','#7d3319'],['Blonde','#e8c55a','#8a6a34'],['Gray','#8a8794'],['White','#d8d6d2','#8a8794'],['Cherry','#8a1226','#3d1a18']];
+// Cherry is the dark cherry of Meredith's own Upstream host. It is kept last so the numbers stored with a look never change,
+// and the editor shows it fifth, beside the other reds.
+const HCOL_SHOW=[0,1,2,3,8,4,5,6,7];
 const SCARVES=[['Black','#26232a'],['Navy','#2f3a5f'],['Teal','#2f8f8a'],['Plum','#7a4f7e'],['Rose','#c44569'],['Gold','#e9b44c'],['Gray','#8a8794'],['Cream','#ead9b8']];
 // the library's style name ('none' draws no hair), a name, whether earrings still hang right, and what else the style needs:
 // the headscarf is tucked in at the neck so nothing held at the chest is covered; the fade is drawn without the library's strand
@@ -2126,7 +2198,7 @@ function manualText(){return[manualTitle()].concat(manualLines(R).map((l,i)=>(i+
 function resultsHTML(){
  if(!ui.sec){let wide=false;try{wide=window.matchMedia('(min-width:900px)').matches}catch(e){}ui.sec={};SECS.forEach(k=>ui.sec[k]=wide||k==='character')}
  const E=D.EXPLORE;
- return'<div class="results"><div class="cardcol"><div class="cardwrap"><h1 class="sr-only" tabindex="-1">'+esc(UI.title)+'</h1>'+safe(()=>cardHTML(R))+'<p class="shot">'+esc(UI.screenshot)+'</p><p class="cardlook"><button class="ghost" data-act="lookopen" data-fk="lookcard">'+esc(D.LOOK.change)+'</button></p><p class="status" id="status" aria-live="polite"></p></div></div>'+
+ return'<div class="results"><div class="cardcol"><div class="cardwrap"><h1 class="sr-only" tabindex="-1">'+esc(UI.title)+'</h1>'+safe(()=>cardHTML(R))+'<p class="shot">'+esc(UI.screenshot)+'</p><p class="cardshare"><button class="btn out" data-act="share" data-fk="share">'+esc(D.SHARE.button)+'</button><span class="small" id="shared-msg" role="status"></span></p><p class="cardlook"><button class="ghost" data-act="lookopen" data-fk="lookcard">'+esc(D.LOOK.change)+'</button></p><p class="status" id="status" aria-live="polite"></p></div></div>'+
   '<div class="dig" id="dig"><h2 class="dig-h" id="dig-h" tabindex="-1">'+esc(E.title)+'</h2><p class="lead dig-lead">'+esc(E.lead)+'</p><div class="secs">'+SECS.map(k=>safe(SEC[k])).join('')+'</div>'+
   '<p class="about">'+esc(UI.about)+'</p><div class="foot"><button class="btn out" data-act="replay" data-fk="replay">'+esc(D.STORY.replay)+'</button>'+
   (ui.wipe?'<p class="wipe" role="group" aria-label="'+esc(X.startOver)+'"><span>'+esc(X.wipeAsk)+'</span><button class="btn" data-act="restart" data-fk="wipeyes">'+esc(X.startOver)+'</button><button class="btn out" data-act="wipeno" data-fk="wipeno">'+esc(X.cancel)+'</button></p>'
@@ -2161,7 +2233,7 @@ VIEW.look=function(){
   row('skin',L.skin,SKINS.map((c,i)=>sw('skin',i,L.skin+' '+(i+1),dot(c))).join(''))+
   row('hs',L.hair,HAIRS.map(h=>sw('hs',h[0],h[1],head('hs',h[0]))).join(''))+
   (scarf?row('scarf',L.scarf,SCARVES.map((c,i)=>sw('scarf',i,c[0],dot(c[1]))).join(''))
-   :row('color',L.color,HCOLS.map((c,i)=>sw('color',i,c[0],dot(c[1]))).join('')))+
+   :row('color',L.color,HCOL_SHOW.map(i=>sw('color',i,HCOLS[i][0],dot(HCOLS[i][1]))).join('')))+
   '<div class="lk-two">'+row('glasses',L.glasses,[[0,L.none],[1,L.glasses_on]].map(x=>sw('glasses',x[0],x[1],head('glasses',x[0]),true)).join(''))+
   (scarf?'':row('beard',L.beard,[['none',L.none],['full',L.beard_full]].map(x=>sw('beard',x[0],x[1],head('beard',x[0]),true)).join('')))+'</div>'+
   '<p class="small lk-priv">'+esc(L.private)+'</p>'+
@@ -2209,7 +2281,7 @@ function clampQuotes(){
 function render(opts){
  opts=opts||{};
  if(!opts.keep&&!opts.sub){ui.enSel=null;ui.pairSide=null;ui.torn=null}      // a new screen starts from what is stored
- const at=mode==='resume'?{t:'resume',id:'resume'}:cur(),st=ui.look&&at.t!=='resume'?{t:'look',id:at.id}:at;      // the look editor sits over the step it was opened from
+ const at=mode==='shared'?{t:'shared',id:'shared'}:mode==='resume'?{t:'resume',id:'resume'}:cur(),st=ui.look&&at.t!=='resume'&&at.t!=='shared'?{t:'look',id:at.id}:at;      // the look editor sits over the step it was opened from
  let h;
  try{R=results();h=VIEW[st.t](st)}catch(e){console.error(e);h='<p class="err" role="alert">'+esc(window.__fsError||'')+'</p>'}
  header(st);
@@ -2354,6 +2426,19 @@ const ACT={
   const p=$('#w-panel');if(p)p.innerHTML=wPanel(ui.wSel)},
  typ(el){ui.typ=!!el.checked;const b=$('.b5.deep',app);if(b)b.classList.toggle('typ-on',ui.typ)},
  trait5(el){ui.b5Sel=ui.b5Sel===el.dataset.key?null:el.dataset.key;redoSec('big5',el.dataset.fk)},
+ // Share my stack: the phone's own share sheet where there is one, the clipboard where there is not, and the link itself
+ // set out to copy by hand where neither is allowed
+ share(){
+  const H=D.SHARE,box=$('#shared-msg');let url='';
+  try{url=shareURL()}catch(e){console.error(e);return}
+  const byHand=()=>{if(!box)return;box.innerHTML=esc(H.link)+' <input class="sh-link" readonly aria-label="'+esc(H.link)+'" value="'+esc(url)+'">';const f=box.querySelector('input');try{f.focus();f.select()}catch(e){}};
+  const copyIt=()=>{try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>{if(box)box.textContent=H.copied},byHand);else byHand()}catch(e){byHand()}};
+  try{if(navigator.share){navigator.share({title:UI.title,text:H.text,url:url}).catch(e=>{if(!e||e.name!=='AbortError')copyIt()});return}}catch(e){}
+  copyIt()},
+ // leaving a shared card: the link's extra part comes off the address, and the page is what it would have been without it
+ sharetake(){
+  try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){}
+  mode=ui.back||'run';ui.shared=null;ui.back=null;lock();render()},
  copy(){
   const said=()=>{const c=$('#copied');if(c)c.textContent=X.copied};
   // if the clipboard is refused, the lines are selected so they can be copied by hand
@@ -2450,13 +2535,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
    if(g>=0){S.step=g;S.finished=null;S.sentCard=false;mode='resume'}
   }else mode='resume';
  }
+ const sh=readShare();
+ if(sh){ui.shared=sh;ui.back=mode;mode='shared'}
  buildTicks();render();
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitAll);
  if(syncOn&&saved&&S.started)send('load');
 })();
+window.addEventListener('hashchange',()=>{const sh=readShare();if(sh&&mode!=='shared'){ui.shared=sh;ui.back=mode;mode='shared';ui.look=null;render()}});
 // for the tests: what the ending would say for a scored result, read from the current state
 const ending=r=>({character:character(r),manual:manualLines(r),contrasts:contrasts(r).map(c=>c[1]),stats:stats(r).map(x=>x.text),dot:pmapDot(r.pressure),alt:personAlt(r.work.top,character(r).style,S.look)});
-window.FullStack={person:personSVG,face:(w,st,l)=>{const o=personOpts(w,st,l);return{skin:o.skin,ex:o.ex,lip:isDeep(o.skin)?deepLip(o.skin):(o.lip||null),deep:isDeep(o.skin)}},looks:{skins:SKINS,colors:HCOLS,scarves:SCARVES,hairs:HAIRS,of:lookOf,opts:lookOpts},people:PEOPLE,look:()=>S.look,map:()=>({pos:ui.pPos,trying:pTrying()?ui.pTry:null,shown:pShown(),home:pmapDot(R.pressure)}),crest:crestSVG,cardHTML:cardHTML,story:SC,ending:ending,state:()=>S,record:record,results:results,steps:STEPS,locked:()=>locked,score:score,scoreBig5:scoreBig5,scoreLetters:scoreLetters,scoreEnneagram:scoreEnneagram,scorePressure:scorePressure,scoreWork:scoreWork,scoreAes:scoreAes,data:D};
+window.FullStack={share:{url:shareURL,pack:sharePack,unpack:shareUnpack,code:o=>b64e(JSON.stringify(o))},person:personSVG,face:(w,st,l)=>{const o=personOpts(w,st,l);return{skin:o.skin,ex:o.ex,lip:isDeep(o.skin)?deepLip(o.skin):(o.lip||null),deep:isDeep(o.skin)}},looks:{skins:SKINS,colors:HCOLS,scarves:SCARVES,hairs:HAIRS,of:lookOf,opts:lookOpts},people:PEOPLE,look:()=>S.look,map:()=>({pos:ui.pPos,trying:pTrying()?ui.pTry:null,shown:pShown(),home:pmapDot(R.pressure)}),crest:crestSVG,cardHTML:cardHTML,story:SC,ending:ending,state:()=>S,record:record,results:results,steps:STEPS,locked:()=>locked,score:score,scoreBig5:scoreBig5,scoreLetters:scoreLetters,scoreEnneagram:scoreEnneagram,scorePressure:scorePressure,scoreWork:scoreWork,scoreAes:scoreAes,data:D};
 }
 </script>
 </body>
