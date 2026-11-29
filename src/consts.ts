@@ -29,3 +29,12 @@ export const CONTACT_FORM_ENDPOINT = 'https://formspree.io/f/xgooeagz';
 // own stats. The database setup is in scripts/rosedle-supabase.sql.
 export const ROSEDLE_SYNC_URL = '';
 export const ROSEDLE_SYNC_KEY = '';
+
+// The Full Stack, the quiz at /personality, saves each person's answers to a
+// free Supabase project as they go. Paste its Project URL and its publishable
+// key here. Both are meant to be public: the page can only add or update its
+// own row, and cannot read anything back. Never put the secret key here.
+// While either is empty, the quiz still works and nothing is sent anywhere.
+// The database setup is in scripts/fullstack-supabase.sql.
+export const FULLSTACK_SYNC_URL = 'https://vunwzzxjjdavsjyvhafd.supabase.co';
+export const FULLSTACK_SYNC_KEY = 'sb_publishable_x4oY8OU3gTNqSCZVxWlOEg__lLWEcbh';

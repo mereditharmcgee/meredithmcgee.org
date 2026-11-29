@@ -1,0 +1,1207 @@
+{
+ "AES": [
+  {
+   "id": "A-1",
+   "stem": "Pick the colors you'd live with.",
+   "kind": "palette",
+   "tiles": {
+    "warm_quiet": "Soft and sandy",
+    "warm_bold": "Rich and spiced",
+    "cool_quiet": "Pale and airy",
+    "cool_bold": "Deep and sharp"
+   },
+   "palettes": {
+    "warm_quiet": [
+     "#efe6d8",
+     "#d9c3a5",
+     "#b98f6b",
+     "#8a6a55",
+     "#f7f2ea"
+    ],
+    "warm_bold": [
+     "#b3311f",
+     "#e0a32e",
+     "#6b2d3e",
+     "#d9652b",
+     "#f4e9d8"
+    ],
+    "cool_quiet": [
+     "#e9eef0",
+     "#c5d3d8",
+     "#9db0a8",
+     "#6f8590",
+     "#fafbfb"
+    ],
+    "cool_bold": [
+     "#12355b",
+     "#0d7a75",
+     "#16161a",
+     "#e8f0f7",
+     "#5b3fd1"
+    ]
+   }
+  },
+  {
+   "id": "A-2",
+   "stem": "Pick the page you'd rather read.",
+   "kind": "type",
+   "tiles": {
+    "classic_quiet": "Bookish and calm",
+    "classic_bold": "Front page",
+    "modern_quiet": "Light and open",
+    "modern_bold": "Big and loud"
+   }
+  },
+  {
+   "id": "A-3",
+   "stem": "Pick the room you'd rather sit in.",
+   "kind": "room",
+   "tiles": {
+    "warm_classic": "Wood, books and a lamp",
+    "warm_modern": "Clean lines, warm colors",
+    "cool_classic": "Paneled and pale blue",
+    "cool_modern": "White, glass and steel"
+   }
+  },
+  {
+   "id": "A-4",
+   "stem": "Pick three words for how you'd want your own place to feel.",
+   "kind": "words",
+   "words": {
+    "warm": "warm",
+    "sunlit": "warm",
+    "cool": "cool",
+    "crisp": "cool",
+    "classic": "classic",
+    "traditional": "classic",
+    "modern": "modern",
+    "sleek": "modern",
+    "calm": "quiet",
+    "understated": "quiet",
+    "bold": "bold",
+    "striking": "bold",
+    "simple": null,
+    "detailed": null,
+    "polished": null,
+    "relaxed": null
+   }
+  }
+ ],
+ "AES_AXES": {
+  "temp": [
+   "warm",
+   "cool"
+  ],
+  "era": [
+   "classic",
+   "modern"
+  ],
+  "energy": [
+   "quiet",
+   "bold"
+  ]
+ },
+ "AES_NOTES": {
+  "both": "Both of your picture picks were {pole}.",
+  "split": "Your picks split between {a} and {b}.",
+  "how": "Three picture picks and three words. Each quality showed up twice, in two different kinds of picture."
+ },
+ "ARCHETYPES": [
+  "Builder",
+  "Fixer",
+  "Firefighter",
+  "Coach",
+  "Connector",
+  "Strategist"
+ ],
+ "ARCH_TEXT": {
+  "Builder": [
+   "You make things that didn't exist before.",
+   "Starts from a blank page and gets excited about version one.",
+   "Room to create, and a problem nobody has solved yet."
+  ],
+  "Fixer": [
+   "You find what's broken and why, then make it work better.",
+   "Can't leave a recurring problem alone.",
+   "A messy system and permission to change it."
+  ],
+  "Firefighter": [
+   "When something goes wrong, you're already moving.",
+   "The person people want in the room when it all goes sideways.",
+   "Live moments where a clear head matters."
+  ],
+  "Coach": [
+   "You make the people around you better.",
+   "Remembers what each person is working toward.",
+   "Someone to teach, and time to do it properly."
+  ],
+  "Connector": [
+   "You bring people together and keep them working toward the same thing.",
+   "Knows who to call and how to get people talking.",
+   "Work where the right introduction changes everything."
+  ],
+  "Strategist": [
+   "You see the long game and choose a direction.",
+   "Thinks a few moves ahead and says what to skip.",
+   "Big decisions, long timelines and real tradeoffs."
+  ]
+ },
+ "BIG5": {
+  "E": [
+   "Extraversion",
+   "Talking, and ease in groups",
+   "Quieter in groups, and happy to listen.",
+   "Talkative, and at ease in a crowd.",
+   2.5,
+   3.5,
+   3.0,
+   0.89
+  ],
+  "A": [
+   "Agreeableness",
+   "Tuning in to how other people feel",
+   "Less swayed by other people's moods.",
+   "You pick up on how others feel, and it matters to you.",
+   3.5,
+   4.25,
+   3.875,
+   0.67
+  ],
+  "C": [
+   "Conscientiousness",
+   "Order, and doing things promptly",
+   "Loose about order. Things get done when they need to.",
+   "You like order and do things right away.",
+   3.0,
+   4.0,
+   3.5,
+   0.89
+  ],
+  "O": [
+   "Imagination",
+   "Imagination and abstract ideas",
+   "You'd take the concrete over the abstract.",
+   "Drawn to ideas, with a vivid imagination.",
+   3.25,
+   4.25,
+   3.75,
+   0.74
+  ],
+  "S": [
+   "Steadiness",
+   "Stress and mood swings",
+   "You feel things fully, stress included.",
+   "Mostly relaxed. Your moods stay level.",
+   2.75,
+   3.75,
+   3.25,
+   0.8
+  ]
+ },
+ "BIG5_BANDS": {
+  "low": "On the lower side",
+  "mid": "In the typical range",
+  "high": "On the higher side"
+ },
+ "BIG5_ITEMS": [
+  {
+   "id": "B01",
+   "trait": "E",
+   "key": "+",
+   "text": "I am the life of the party."
+  },
+  {
+   "id": "B02",
+   "trait": "A",
+   "key": "+",
+   "text": "I sympathize with others' feelings."
+  },
+  {
+   "id": "B03",
+   "trait": "C",
+   "key": "+",
+   "text": "I get chores done right away."
+  },
+  {
+   "id": "B04",
+   "trait": "N",
+   "key": "+",
+   "text": "I have frequent mood swings."
+  },
+  {
+   "id": "B05",
+   "trait": "O",
+   "key": "+",
+   "text": "I have a vivid imagination."
+  },
+  {
+   "id": "B06",
+   "trait": "E",
+   "key": "-",
+   "text": "I don't talk a lot."
+  },
+  {
+   "id": "B07",
+   "trait": "A",
+   "key": "-",
+   "text": "I am not interested in other people's problems."
+  },
+  {
+   "id": "B08",
+   "trait": "C",
+   "key": "-",
+   "text": "I often forget to put things back in their proper place."
+  },
+  {
+   "id": "B09",
+   "trait": "N",
+   "key": "-",
+   "text": "I am relaxed most of the time."
+  },
+  {
+   "id": "B10",
+   "trait": "O",
+   "key": "-",
+   "text": "I am not interested in abstract ideas."
+  },
+  {
+   "id": "B11",
+   "trait": "E",
+   "key": "+",
+   "text": "I talk to a lot of different people at parties."
+  },
+  {
+   "id": "B12",
+   "trait": "A",
+   "key": "+",
+   "text": "I feel others' emotions."
+  },
+  {
+   "id": "B13",
+   "trait": "C",
+   "key": "+",
+   "text": "I like order."
+  },
+  {
+   "id": "B14",
+   "trait": "N",
+   "key": "+",
+   "text": "I get upset easily."
+  },
+  {
+   "id": "B15",
+   "trait": "O",
+   "key": "-",
+   "text": "I have difficulty understanding abstract ideas."
+  },
+  {
+   "id": "B16",
+   "trait": "E",
+   "key": "-",
+   "text": "I keep in the background."
+  },
+  {
+   "id": "B17",
+   "trait": "A",
+   "key": "-",
+   "text": "I am not really interested in others."
+  },
+  {
+   "id": "B18",
+   "trait": "C",
+   "key": "-",
+   "text": "I make a mess of things."
+  },
+  {
+   "id": "B19",
+   "trait": "N",
+   "key": "-",
+   "text": "I seldom feel blue."
+  },
+  {
+   "id": "B20",
+   "trait": "O",
+   "key": "-",
+   "text": "I do not have a good imagination."
+  }
+ ],
+ "BIG5_NOTES": {
+  "lead": "Your strongest: {hi}. Your quietest: {lo}.",
+  "lead_hi": "Your strongest: {hi}.",
+  "flat": "Your answers here were nearly all the same number, so there's no result for this part.",
+  "trait_flat": "You gave the same answer all four times, so there's no result for this one.",
+  "how": "Twenty statements from a short public-domain questionnaire, four per trait. The shaded band is where most adults in two published samples landed."
+ },
+ "BIG5_ORDER": [
+  "E",
+  "A",
+  "C",
+  "O",
+  "S"
+ ],
+ "BIG5_SCALE": [
+  "Very inaccurate",
+  "Moderately inaccurate",
+  "Neither accurate nor inaccurate",
+  "Moderately accurate",
+  "Very accurate"
+ ],
+ "BIG5_STEM": "How well does this describe you?",
+ "CHARACTERS": {
+  "Driven Builder": "Has the first version done before anyone agrees on the plan.",
+  "Driven Fixer": "Finds the problem, fixes it, and is already looking for the next one.",
+  "Driven Firefighter": "Runs toward the thing everyone else is backing away from.",
+  "Driven Coach": "Believes you can do it, and wants to see it by Friday.",
+  "Driven Connector": "Gets the right people in the room and gets them moving.",
+  "Driven Strategist": "Picks the direction, then pushes until it's real.",
+  "Easygoing Builder": "Makes new things at their own pace, and they turn out fine.",
+  "Easygoing Fixer": "Pokes at the problem until it gives up.",
+  "Easygoing Firefighter": "The calmest person in the room when everything's on fire.",
+  "Easygoing Coach": "Lets you figure it out, and is there when you do.",
+  "Easygoing Connector": "Knows everybody, and somehow never seems rushed.",
+  "Easygoing Strategist": "Plays the long game and doesn't sweat the short one.",
+  "Meticulous Builder": "Builds it once, and builds it right.",
+  "Meticulous Fixer": "Won't call it fixed until they know exactly why it broke.",
+  "Meticulous Firefighter": "Keeps a clear head and a checklist when it all goes sideways.",
+  "Meticulous Coach": "Teaches it step by step until you can't get it wrong.",
+  "Meticulous Connector": "Remembers every name, and exactly who should meet who.",
+  "Meticulous Strategist": "Has read the fine print on the five-year plan.",
+  "Steady Builder": "Keeps quietly making the thing while everyone else talks about it.",
+  "Steady Fixer": "Quietly keeps everything running, and rarely gets the credit.",
+  "Steady Firefighter": "Handles the crisis, then makes sure everyone else is okay.",
+  "Steady Coach": "The one you go to when you need someone in your corner.",
+  "Steady Connector": "Holds the group together without making a thing of it.",
+  "Steady Strategist": "Thinks far ahead, and carries the worry so others don't have to.",
+  "Builder": "Makes things that didn't exist before.",
+  "Fixer": "Finds what's broken and makes it work.",
+  "Firefighter": "Already moving when something goes wrong.",
+  "Coach": "Makes the people around them better.",
+  "Connector": "Brings people together and keeps them together.",
+  "Strategist": "Sees the long game and picks a direction."
+ },
+ "CONTRASTS": [
+  [
+   [
+    "letter:J",
+    "work:Firefighter"
+   ],
+   "You like a plan, and your favorite day is the one where the plan falls apart."
+  ],
+  [
+   [
+    "letter:E",
+    "pressure:D"
+   ],
+   "You talk everything out, and when it really matters you go quiet."
+  ],
+  [
+   [
+    "letter:I",
+    "work:Connector"
+   ],
+   "You recharge alone, and your favorite work is bringing people together."
+  ],
+  [
+   [
+    "letter:I",
+    "pressure:A"
+   ],
+   "You think before you speak, and under pressure you say it on the spot."
+  ],
+  [
+   [
+    "letter:F",
+    "pressure:A"
+   ],
+   "You weigh people first, and under pressure you push hard."
+  ],
+  [
+   [
+    "letter:T",
+    "enn:2"
+   ],
+   "You weigh the argument first, and what you want most is to be the one people lean on."
+  ],
+  [
+   [
+    "letter:P",
+    "pressure:C"
+   ],
+   "You keep your options open, and under pressure you check everything twice."
+  ],
+  [
+   [
+    "letter:N",
+    "pressure:C"
+   ],
+   "You chase ideas, and under pressure you slow down for the details."
+  ],
+  [
+   [
+    "letter:S",
+    "work:Strategist"
+   ],
+   "You trust what's in front of you, and you like looking a year ahead."
+  ],
+  [
+   [
+    "letter:J",
+    "pressure:B"
+   ],
+   "You like things decided, and pressure still mostly rolls off you."
+  ],
+  [
+   [
+    "letter:P",
+    "work:Strategist"
+   ],
+   "You keep your options open, and your favorite work is choosing a direction."
+  ],
+  [
+   [
+    "letter:E",
+    "enn:5"
+   ],
+   "You need room to think, and you think best out loud."
+  ],
+  [
+   [
+    "letter:J",
+    "enn:7"
+   ],
+   "You always want something to look forward to, and you want it on the calendar."
+  ],
+  [
+   [
+    "enn:9",
+    "pressure:A"
+   ],
+   "You want peace around you, and under pressure you push."
+  ],
+  [
+   [
+    "enn:8",
+    "pressure:D"
+   ],
+   "You want to run your own life, and under pressure you keep it all to yourself."
+  ],
+  [
+   [
+    "letter:T",
+    "work:Coach"
+   ],
+   "You give it to people straight, and your favorite work is bringing someone along."
+  ],
+  [
+   [
+    "letter:F",
+    "work:Fixer"
+   ],
+   "You weigh people first, and your favorite work is fixing things."
+  ],
+  [
+   [
+    "letter:I",
+    "work:Firefighter"
+   ],
+   "You like quiet, and you're at your best when everything's loud."
+  ]
+ ],
+ "CONTRAST_NONE": "Your layers mostly agree with each other. What people see is what they get.",
+ "ENN": {
+  "1": [
+   "The Reformer",
+   "You want things done right, and you start with yourself. The catch: the voice in your head that spots what's off rarely takes a day off.",
+   "The person who notices what's off and quietly makes it better.",
+   "You get stricter and more critical, mostly of yourself.",
+   7,
+   4
+  ],
+  "2": [
+   "The Helper",
+   "You want to be there for your people, and you notice what they need early. The catch: asking for something yourself is much harder than giving.",
+   "The one everyone goes to, and a big part of why a group feels close.",
+   "You say yes to everything, then run on empty.",
+   4,
+   8
+  ],
+  "3": [
+   "The Achiever",
+   "You want to be good at what you do and to have it show. The catch: a day with nothing to show for it can feel like a wasted one.",
+   "You turn a vague idea into a result people can see.",
+   "You work harder and stop checking in with how you actually feel.",
+   6,
+   9
+  ],
+  "4": [
+   "The Individualist",
+   "You want to be fully yourself and to be understood. The catch: you sometimes feel a step apart, even with people who love you.",
+   "You bring the original idea and won't settle for generic.",
+   "You pull inward and replay things.",
+   1,
+   2
+  ],
+  "5": [
+   "The Investigator",
+   "You want to understand how things work, and you need room to think. The catch: you hold back until you feel ready, and ready keeps moving.",
+   "The person who knows how it all works, inside and out.",
+   "You go quiet and disappear into the problem.",
+   8,
+   7
+  ],
+  "6": [
+   "The Loyalist",
+   "You want to know where you stand and who you can count on. The catch: your mind runs ahead to what could go wrong, even when things are fine.",
+   "The one who has already thought of the backup plan.",
+   "Your worry runs ahead of the facts.",
+   9,
+   3
+  ],
+  "7": [
+   "The Enthusiast",
+   "You want plenty to look forward to and the freedom to chase it. The catch: staying with something dull or hard is the tough part.",
+   "You bring the energy and the next idea.",
+   "You stay busy so you don't have to sit with the hard part.",
+   5,
+   1
+  ],
+  "8": [
+   "The Challenger",
+   "You want to run your own life and to be strong for your people. The catch: letting someone see you unsure doesn't come easily.",
+   "You make the call when nobody else will.",
+   "You push harder and get blunter.",
+   2,
+   5
+  ],
+  "9": [
+   "The Peacemaker",
+   "You want calm around you and everyone getting along. The catch: you go along to keep the peace and lose track of what you wanted.",
+   "The calm one who gets people on the same page.",
+   "You go along at first, then quietly dig in your heels.",
+   3,
+   6
+  ]
+ },
+ "ENN_A": {
+  "stem": "Which of these do you want most?",
+  "hint": "Tap the one that's most you, then one more.",
+  "lines": {
+   "1": "To do things the right way.",
+   "2": "To be the one people can lean on.",
+   "3": "To be good at what I do, and have something to show for it.",
+   "4": "To be fully myself.",
+   "5": "To understand how things work.",
+   "6": "To know where I stand and who I can count on.",
+   "7": "To always have something to look forward to.",
+   "8": "To run my own life.",
+   "9": "To have peace around me."
+  }
+ },
+ "ENN_B": {
+  "stem": "Which of these gets under your skin?",
+  "hint": "Tap the worst one, then one more.",
+  "lines": {
+   "1": "Sloppy work that somebody let slide.",
+   "2": "Offering to help and being told they've got it.",
+   "3": "Looking bad at something in front of people.",
+   "4": "Being treated like I'm the same as everyone else.",
+   "5": "Being put on the spot before I've had time to think.",
+   "6": "Not knowing if I can count on someone.",
+   "7": "Being stuck somewhere boring with no way out.",
+   "8": "Being told what to do.",
+   "9": "People around me fighting."
+  }
+ },
+ "ENN_C": {
+  "stem": "Your picks point to these. Which one fits you best?",
+  "none": "None of these",
+  "all_stem": "Here are all nine. Which one fits you best?"
+ },
+ "ENN_NOTES": {
+  "picked": "You picked this one.",
+  "both": "It came up in what you want and in what gets under your skin.",
+  "wants": "It came up in what you want.",
+  "bugs": "It came up in what gets under your skin.",
+  "full": "You chose it from the full list of nine.",
+  "also": "Also close: {n}, {name}.",
+  "tradition": "By tradition, type {a} is said to borrow from type {g} on good days and type {s} on hard ones. Take that part lightly.",
+  "how": "Three questions. The first two build a short list from what you want and what bugs you. The type is the one you chose."
+ },
+ "EXPLORE": {
+  "title": "Dig in",
+  "lead": "Tap anything to see more.",
+  "gallery": "All the characters",
+  "gallery_lead": "Twenty-four combinations of pressure type and work type. Yours is marked.",
+  "map_axes": [
+   "Pushes harder",
+   "Lets it go",
+   "Slows down",
+   "Holds it in"
+  ],
+  "typical": "Show the typical range",
+  "own_words": "In your own words",
+  "copy": "Copy as text"
+ },
+ "EXPLORE_MORE": {
+  "surprise": "Where you surprise people",
+  "wants": "What you want, in the order you picked:",
+  "bugs": "What gets under your skin, in the order you picked:"
+ },
+ "LAYERS": [
+  "work",
+  "pressure",
+  "enneagram",
+  "aesthetic",
+  "big5",
+  "letters"
+ ],
+ "LAYER_NAMES": {
+  "work": "Work type",
+  "pressure": "Under pressure",
+  "enneagram": "Enneagram",
+  "aesthetic": "Taste",
+  "big5": "Big Five",
+  "letters": "Four letters"
+ },
+ "LETTER_LABELS": {
+  "close": "Too close to call",
+  "leans": "Leans",
+  "clear": "Clear"
+ },
+ "LETTER_NOTES": {
+  "close": "Your answers split on this one. Tap the side that sounds more like you.",
+  "settled": "This pair was too close to call from your answers, so this letter is your pick.",
+  "mixed": "Your either-or answers leaned {d}. Your trait answers leaned {t}. Both can be true.",
+  "how": "Two or three either-or questions, blended with your answers to four of the trait statements."
+ },
+ "LETTER_RULES": {
+  "EI": {
+   "k": 2,
+   "trait": "E",
+   "centre": 3.0,
+   "div": 1.75,
+   "w": 0.4,
+   "pos": "E",
+   "neg": "I"
+  },
+  "SN": {
+   "k": 3,
+   "trait": "O",
+   "centre": 3.75,
+   "div": 1.5,
+   "w": 0.25,
+   "pos": "N",
+   "neg": "S"
+  },
+  "TF": {
+   "k": 3,
+   "trait": "A",
+   "centre": 3.875,
+   "div": 1.35,
+   "w": 0.2,
+   "pos": "F",
+   "neg": "T"
+  },
+  "JP": {
+   "k": 2,
+   "trait": "C",
+   "centre": 3.5,
+   "div": 1.75,
+   "w": 0.3,
+   "pos": "J",
+   "neg": "P"
+  }
+ },
+ "LETTER_TEXT": {
+  "E": "You recharge around people and think out loud.",
+  "I": "You recharge on your own and think before you speak.",
+  "S": "You trust what's real, tested and in front of you.",
+  "N": "You trust patterns, hunches and what could be.",
+  "T": "You weigh the argument first: what's true and what's fair to everyone.",
+  "F": "You weigh the people first: who it affects and how it lands.",
+  "J": "You like things planned, decided and finished.",
+  "P": "You like to keep your options open and adjust as you go."
+ },
+ "LOOK": {
+  "open": "Make them look like you",
+  "title": "Make them look like you",
+  "lead": "Or leave them as they are. You can change this any time.",
+  "skin": "Skin",
+  "hair": "Hair",
+  "color": "Hair color",
+  "scarf": "Scarf color",
+  "glasses": "Glasses",
+  "beard": "Facial hair",
+  "none": "None",
+  "beard_full": "Beard",
+  "beard_stache": "Mustache",
+  "glasses_on": "Glasses",
+  "done": "Looks like me",
+  "skip": "Leave as is",
+  "change": "Change my look",
+  "reset": "Back to the original",
+  "private": "Your look stays on this phone. It isn't sent to Meredith."
+ },
+ "MANUAL": {
+  "E": "Talk it through with me. I think better out loud.",
+  "I": "Give me time to think before you ask for an answer.",
+  "S": "Show me a real example, not the theory.",
+  "N": "Tell me where this is headed, not just the next step.",
+  "T": "Give it to me straight. I'd rather hear the problem plainly.",
+  "F": "Tell me how it affects people, not just whether it works.",
+  "J": "Tell me the plan and the deadline, and try not to move them.",
+  "P": "Leave me some room. I do better when it isn't all locked down.",
+  "A": "When the pressure's on, give me a clear target and get out of the way.",
+  "B": "When the pressure's on, don't read my calm as not caring.",
+  "C": "When the pressure's on, give me time to check my work.",
+  "D": "When the pressure's on, ask how I'm doing. I won't bring it up.",
+  "Builder": "Hand me a blank page and a problem nobody's solved.",
+  "Fixer": "Hand me the thing that keeps breaking.",
+  "Firefighter": "Call me when it goes wrong. That's when I'm at my best.",
+  "Coach": "Give me someone to teach.",
+  "Connector": "Ask me who you should talk to.",
+  "Strategist": "Ask me where this should be in a year."
+ },
+ "MAP": {
+  "hint": "Drag the dot to try on the other types.",
+  "back": "Back to mine",
+  "trying": "Trying on: {adj}"
+ },
+ "ORDER": [
+  "EI-1",
+  "JP-1",
+  "W-1",
+  "W-2",
+  "W-3",
+  "W-4",
+  "R:work",
+  "B01",
+  "B02",
+  "B03",
+  "B04",
+  "SN-1",
+  "TF-1",
+  "PR-1",
+  "PR-2",
+  "T-1",
+  "PR-3",
+  "PR-4",
+  "R:pressure",
+  "B05",
+  "B06",
+  "B07",
+  "B08",
+  "EN-A",
+  "SN-2",
+  "TF-2",
+  "EN-B",
+  "EN-C",
+  "R:enneagram",
+  "B09",
+  "B10",
+  "B11",
+  "B12",
+  "T-2",
+  "A-1",
+  "A-2",
+  "A-3",
+  "A-4",
+  "R:aesthetic",
+  "B13",
+  "B14",
+  "B15",
+  "B16",
+  "EI-2",
+  "SN-3",
+  "B17",
+  "B18",
+  "B19",
+  "B20",
+  "R:big5",
+  "T-3",
+  "TF-3",
+  "JP-2",
+  "R:letters",
+  "T-4",
+  "R:card"
+ ],
+ "PAIRS": [
+  {
+   "id": "EI-1",
+   "pair": "EI",
+   "stem": "After a long, tiring week, what fills you back up?",
+   "a": [
+    "E",
+    "Time with people. I come home with more energy than I left with."
+   ],
+   "b": [
+    "I",
+    "Time to myself. I need it before I'm ready for people again."
+   ]
+  },
+  {
+   "id": "EI-2",
+   "pair": "EI",
+   "stem": "When you're working through a problem:",
+   "a": [
+    "I",
+    "I figure it out in my own head first. Then I talk."
+   ],
+   "b": [
+    "E",
+    "I talk it through with someone. Saying it out loud is how I figure it out."
+   ]
+  },
+  {
+   "id": "SN-1",
+   "pair": "SN",
+   "stem": "You're walking through a house or apartment you might move into. What do you notice first?",
+   "a": [
+    "S",
+    "What's there: the light, the floors, what needs fixing."
+   ],
+   "b": [
+    "N",
+    "What it could be. I'm already moving walls in my head."
+   ]
+  },
+  {
+   "id": "SN-2",
+   "pair": "SN",
+   "stem": "Which kind of conversation do you like better?",
+   "a": [
+    "N",
+    "What-ifs. Ideas, theories, where things might be heading."
+   ],
+   "b": [
+    "S",
+    "Real things. What happened, who said what, how it turned out."
+   ]
+  },
+  {
+   "id": "SN-3",
+   "pair": "SN",
+   "stem": "When you learn something new, which comes first?",
+   "a": [
+    "S",
+    "The steps. Show me how it's done and I'll pick it up."
+   ],
+   "b": [
+    "N",
+    "The idea behind it. Once I see why it works, the steps are easy."
+   ]
+  },
+  {
+   "id": "TF-1",
+   "pair": "TF",
+   "stem": "You're splitting up chores with a group, and one person is having a rough month.",
+   "a": [
+    "T",
+    "Same share for everyone. That's what fair means, and I'd help them some other way."
+   ],
+   "b": [
+    "F",
+    "They get a break this time. Fair depends on what each person is dealing with."
+   ]
+  },
+  {
+   "id": "TF-2",
+   "pair": "TF",
+   "stem": "A friend shows you something they made, and you can see a real problem with it.",
+   "a": [
+    "F",
+    "I start with what's good about it. How they hear it matters as much as what I say."
+   ],
+   "b": [
+    "T",
+    "I tell them the problem plainly. That's the most useful thing I can give them."
+   ]
+  },
+  {
+   "id": "TF-3",
+   "pair": "TF",
+   "stem": "You made a house rule, and someone wants you to change it. What's more likely to change your mind?",
+   "a": [
+    "T",
+    "A good argument. Show me where the rule doesn't hold up."
+   ],
+   "b": [
+    "F",
+    "Seeing how it affects the people who live with it."
+   ]
+  },
+  {
+   "id": "JP-1",
+   "pair": "JP",
+   "stem": "A free weekend is coming up.",
+   "a": [
+    "J",
+    "I like to know the plan before it starts, even a loose one."
+   ],
+   "b": [
+    "P",
+    "I'd rather wake up and see what I feel like."
+   ]
+  },
+  {
+   "id": "JP-2",
+   "pair": "JP",
+   "stem": "A decision could wait another week.",
+   "a": [
+    "P",
+    "I leave it open as long as I can."
+   ],
+   "b": [
+    "J",
+    "I'd rather decide now and have it settled."
+   ]
+  }
+ ],
+ "PAIR_FOLLOW": {
+  "ask": "How much more?",
+  "little": "A little",
+  "lot": "A lot"
+ },
+ "PAIR_HINT": "Tap the one that's more like you.",
+ "PAIR_STOPS": [
+  "Much more the first",
+  "A bit more the first",
+  "A bit more the second",
+  "Much more the second"
+ ],
+ "PRESSURE": [
+  {
+   "id": "PR-1",
+   "stem": "Something big is suddenly due in two days.",
+   "A": "I speed up. I'm sharper with a clock running.",
+   "B": "I work the same way I always do.",
+   "C": "I slow down and check each piece.",
+   "D": "I go quiet and just get through it."
+  },
+  {
+   "id": "PR-2",
+   "stem": "You're waiting on someone else. They're slow, and it's holding you up.",
+   "A": "I tell them right then.",
+   "B": "I let it go for now and work on something else.",
+   "C": "I rework my plan around the delay.",
+   "D": "I say nothing and do it myself."
+  },
+  {
+   "id": "PR-3",
+   "stem": "Someone criticizes your work in front of other people.",
+   "A": "I answer back on the spot.",
+   "B": "It doesn't rattle me. I carry on.",
+   "C": "I go back and check whether they're right.",
+   "D": "I say nothing in the moment, but it stays with me."
+  },
+  {
+   "id": "PR-4",
+   "stem": "Plans change at the last minute, and now everything is rushed.",
+   "A": "I speed up and start pushing.",
+   "B": "I go with it. It usually works out.",
+   "C": "I slow down and double-check before I move.",
+   "D": "I keep my worry to myself and keep everyone else calm."
+  }
+ ],
+ "PRESSURE_HEAD": {
+  "lead": "Under pressure, you're",
+  "single": "Type {L}",
+  "leans": "Type {L}",
+  "blend": "Type {a}, with some {b}",
+  "even": "Type {a} and Type {b}",
+  "mixed": "A mix of types",
+  "legend": "The four types",
+  "yours": "You"
+ },
+ "PRESSURE_NOTES": {
+  "single": "You picked the {adj} answer as most like you in {n} of 4.",
+  "leans": "You lean {adj}: it was your pick in {n} of 4, and nothing else came close.",
+  "blend": "Mostly {a}, with some {b}. Which one shows up probably depends on what's at stake.",
+  "even": "An even split between {a} and {b}. Which one shows up probably depends on what's at stake.",
+  "mixed": "No single type won. Under pressure you seem to do what the moment needs, which is its own kind of answer.",
+  "how": "Four pressure moments. You picked the reaction most like you and the one least like you.",
+  "letters": "A and B come from heart research in the 1950s. C and D were added later, and researchers use them differently. These are the everyday versions."
+ },
+ "PRESSURE_PROMPTS": [
+  "Which one is most like you?",
+  "And which is least like you?"
+ ],
+ "PRESSURE_TEXT": {
+  "A": [
+   "Driven",
+   "What people call Type A",
+   "Pressure speeds you up. You like a clear target and a clock running.",
+   "Slowing down can feel like losing."
+  ],
+  "B": [
+   "Easygoing",
+   "What people call Type B",
+   "Pressure mostly rolls off you. You stay loose, and it gets done anyway.",
+   "People who are wound up can read your calm as not caring."
+  ],
+  "C": [
+   "Meticulous",
+   "What people call Type C",
+   "Pressure makes you careful. You slow down and check, because fast and wrong costs more.",
+   "Careful can turn into stuck when the clock is short."
+  ],
+  "D": [
+   "Steady",
+   "What people call Type D",
+   "Pressure doesn't change your pace. You hold the line and keep the people around you level.",
+   "You carry more of it than anyone can see."
+  ]
+ },
+ "PRESSURE_TYPE": {
+  "A": "Type A",
+  "B": "Type B",
+  "C": "Type C",
+  "D": "Type D"
+ },
+ "STATS": {
+  "lot": "You said \"a lot\" on {n} of 10 either-or questions.",
+  "lot_high": "You know your own mind.",
+  "lot_mid": "Sure about some things, open on others.",
+  "lot_low": "You see both sides of most things.",
+  "pressure": "You picked the {adj} reaction {n} of 4 times.",
+  "work": "Your favorite kind of day came up twice, and you picked it both times.",
+  "close": "{n} of your four letters were too close to call.",
+  "close_none": "All four of your letters came out one way or the other.",
+  "words": "Your three words: {w}."
+ },
+ "STORY": {
+  "open": [
+   "{name}, here's your stack.",
+   "Six layers, 49 answers. Tap to go through it."
+  ],
+  "character": [
+   "You are",
+   "Your character comes from two layers: how you handle pressure and the work you like most."
+  ],
+  "goodday": [
+   "A good day for you",
+   "What you'd pick to do with it."
+  ],
+  "pressure": [
+   "When the pressure's on",
+   "Your dot sits closest to the reactions you picked most."
+  ],
+  "after": [
+   "What you're after",
+   "Out of nine things to want, your first pick:",
+   "And what gets under your skin most:"
+  ],
+  "surprise": [
+   "Where you surprise people",
+   "Two of your layers pull in different directions.",
+   "One more:"
+  ],
+  "numbers": [
+   "By the numbers",
+   ""
+  ],
+  "manual": [
+   "How to work with {name}",
+   "Screenshot this one for the people who need it."
+  ],
+  "card": [
+   "Your card",
+   "Screenshot it, then keep scrolling to dig into every layer."
+  ],
+  "skip": "Skip to my results",
+  "next": "Tap to continue",
+  "replay": "Watch it again"
+ },
+ "TORN": {
+  "link": "Torn between two?",
+  "pick": "Tap the two you're torn between.",
+  "good": "On a good day, which is more you?",
+  "bad": "On a bad day, which is more you?",
+  "tipped": "You were torn between {a} and {b}. Your answers tipped it.",
+  "split": "You were torn between {a} and {b}, and your answers split one each. So you're both.",
+  "both": "{a} and {b}"
+ },
+ "TYPED": [
+  {
+   "id": "T-1",
+   "stem": "What do people usually come to you for?"
+  },
+  {
+   "id": "T-2",
+   "stem": "Explain what you do all day like you're telling a ten-year-old."
+  },
+  {
+   "id": "T-3",
+   "stem": "What's something you made, fixed or pulled off that you're proud of?"
+  },
+  {
+   "id": "T-4",
+   "stem": "Three words the people closest to you would use for you.",
+   "three": true
+  }
+ ],
+ "TYPED_HINT": "Tap the mic on your keyboard and just say it. Meredith reads these.",
+ "UI": {
+  "title": "The Full Stack",
+  "lead": "Six ways of describing you, stacked into one card. About ten minutes.",
+  "save": "Your answers and what you type save to Meredith's site as you go. She reads them.",
+  "name": "First name",
+  "start": "Start",
+  "resume": "Welcome back. You're {n} of 49 in.",
+  "continue": "Continue",
+  "restart": "Not you? Start over",
+  "next_layer": "{n} to your next layer",
+  "last_layer": "{n} to your card",
+  "keep": "Keep going",
+  "back": "Back",
+  "skip": "Skip",
+  "fit_yes": "That's me",
+  "fit_no": "Not quite",
+  "fit_box": "What would you change?",
+  "saved": "Saved.",
+  "unsaved": "Couldn't save yet. It'll try again.",
+  "screenshot": "Screenshot this to share it.",
+  "about": "This is a quiz, not a test. The trait part uses a published questionnaire. The letters, the pressure types and the work types are this quiz's own way of sorting answers, built with care, but not scientifically tested."
+ },
+ "UI_MORE": {
+  "more_end": "There's more on this at the end."
+ },
+ "WORK": [
+  {
+   "id": "W-1",
+   "Builder": "Starting from a blank page and getting a first version made.",
+   "Fixer": "Taking something that keeps going wrong, figuring out why, and getting it to work.",
+   "Firefighter": "Stepping in when something goes wrong and has to be handled today."
+  },
+  {
+   "id": "W-2",
+   "Builder": "Making the thing itself, with my own hands or my own head, start to finish.",
+   "Connector": "Getting the right people together and working toward the same thing.",
+   "Strategist": "Deciding which way to go: weighing the options and choosing what to skip."
+  },
+  {
+   "id": "W-3",
+   "Fixer": "Taking something that already works and making it work better, with fewer things going wrong.",
+   "Coach": "Working with one person until they can do something they couldn't do before.",
+   "Strategist": "Looking a year or more ahead and figuring out what has to change before then."
+  },
+  {
+   "id": "W-4",
+   "Firefighter": "A day when the plan falls apart and I have to think on my feet.",
+   "Coach": "Passing on what I know to someone newer and watching them get good at it.",
+   "Connector": "Introducing two people who should know each other and seeing what comes of it."
+  }
+ ],
+ "WORK_NOTES": {
+  "top": "You chose it as the day you'd enjoy most both times it came up.",
+  "tie": "Two came out even. Which one is more you?",
+  "none": "No clear favorite from four picks. Which of these sounds most like a good day?",
+  "picked": "This one is your pick.",
+  "how": "Four sets of three days. Each kind of work came up twice."
+ },
+ "WORK_PROMPTS": [
+  "Which would you enjoy most?",
+  "And which would you enjoy least?"
+ ],
+ "WORK_STEM": "Three ways to spend a day on work, school or a project you care about."
+}
