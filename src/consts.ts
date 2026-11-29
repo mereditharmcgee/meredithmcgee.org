@@ -27,8 +27,8 @@ export const CONTACT_FORM_ENDPOINT = 'https://formspree.io/f/xgooeagz';
 // key here. Both are meant to be public. Never put the secret key here. While
 // either is empty, the family board is switched off and each phone keeps its
 // own stats. The database setup is in scripts/rosedle-supabase.sql.
-export const ROSEDLE_SYNC_URL = '';
-export const ROSEDLE_SYNC_KEY = '';
+export const ROSEDLE_SYNC_URL = 'https://vunwzzxjjdavsjyvhafd.supabase.co';
+export const ROSEDLE_SYNC_KEY = 'sb_publishable_x4oY8OU3gTNqSCZVxWlOEg__lLWEcbh';
 
 // The Full Stack, the quiz at /personality, saves each person's answers to a
 // free Supabase project as they go. Paste its Project URL and its publishable
