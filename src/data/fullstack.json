@@ -1144,7 +1144,7 @@
  "UI": {
   "title": "The Full Stack",
   "lead": "Six ways of describing you, stacked into one card. About ten minutes.",
-  "save": "Your answers and what you type save to Meredith's site as you go.",
+  "save": "Your answers save as you go.",
   "name": "First name",
   "start": "Start",
   "resume": "Welcome back. You're {n} of 49 in.",
