@@ -1,14 +1,14 @@
 -- The Full Stack: a readable copy of the saved answers.
 --
 -- Run this once in the Supabase SQL editor, after fullstack-supabase.sql.
--- Running it again is safe: it replaces the view and nothing else.
+-- Running it again is safe: it replaces the view and nothing else. If the
+-- columns are ever renamed or reordered, drop the view first, then run this.
 --
 -- It adds fullstack_answers to the Table Editor: one row per person, in
 -- plain columns (their character, the six layers, what they typed).
 -- It holds nothing of its own: it reads fullstack_runs every time it is opened.
 -- The website cannot read it. Only someone signed in to the dashboard can.
-drop view if exists public.fullstack_answers;
-create view public.fullstack_answers with (security_invoker = true) as
+create or replace view public.fullstack_answers with (security_invoker = true) as
 select
 	r.name as "Name",
 	case when r.finished then 'yes' else 'not yet' end as "Finished",
