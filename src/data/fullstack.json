@@ -740,7 +740,7 @@
   "skip": "Leave as is",
   "change": "Change my look",
   "reset": "Back to the original",
-  "private": "Your look stays on this phone. It isn't sent to Meredith."
+  "private": "Your look stays on this phone."
  },
  "MANUAL": {
   "E": "Talk it through with me. I think better out loud.",
@@ -1140,11 +1140,11 @@
    "three": true
   }
  ],
- "TYPED_HINT": "Tap the mic on your keyboard and just say it. Meredith reads these.",
+ "TYPED_HINT": "Tap the mic on your keyboard and just say it.",
  "UI": {
   "title": "The Full Stack",
   "lead": "Six ways of describing you, stacked into one card. About ten minutes.",
-  "save": "Your answers and what you type save to Meredith's site as you go. She reads them.",
+  "save": "Your answers and what you type save to Meredith's site as you go.",
   "name": "First name",
   "start": "Start",
   "resume": "Welcome back. You're {n} of 49 in.",
