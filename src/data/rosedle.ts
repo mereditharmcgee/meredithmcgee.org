@@ -80,7 +80,14 @@ export const ROSEDLE = {
 		haveCode: 'Already joined on another phone or computer? Enter your code.',
 		codeLabel: 'Your code',
 		useCode: 'Use code',
-		columns: { name: 'Name', today: 'Today', streak: 'Streak', winPct: 'Win %' },
+		columns: { name: 'Name', today: 'Today', streak: 'Streak', winPct: 'Win %', avg: 'Avg', games: 'Games' },
+		// The switch between today's results and the all-time ranking.
+		viewsLabel: 'Which board',
+		views: { today: 'Today', all: 'All time' },
+		// Players are ranked on the all-time board once they've played this many games.
+		minGames: 3,
+		// {n} becomes minGames.
+		allNote: 'Ranked by average guesses per game, with a loss counting as 7. You’re ranked once you’ve played {n} games.',
 		you: 'you',
 		notYet: 'Not yet',
 		empty: 'Nobody has joined yet.',

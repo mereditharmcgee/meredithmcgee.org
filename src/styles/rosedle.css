@@ -148,6 +148,14 @@
 .rd-code-box .caption { flex: 1 1 100%; }
 .rd-code { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 28px; line-height: 1.1; letter-spacing: .08em; color: var(--brand); user-select: all; }
 .rd-family-msg:empty { display: none; }
+/* The Today / All time switch. The chosen side is a raised pill, so it
+   shows by shape as well as color. */
+.rd-views { display: inline-flex; align-self: flex-start; gap: 2px; padding: 3px; border-radius: 999px; background: var(--linen); }
+.rd-views[hidden] { display: none; }
+.rd-views button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 700; font-size: 15px; line-height: 1.2; cursor: pointer; }
+.rd-views button[aria-pressed='true'] { background: var(--paper); color: var(--brand); box-shadow: 0 1px 3px rgb(34 16 19 / .2); }
+.rd-rank { margin-right: 6px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rd-table tr[data-unranked] th, .rd-table tr[data-unranked] td { color: var(--muted); font-weight: 400; }
 
 /* Wider screens: the board and keyboard sit together in the middle */
 @media (min-width: 700px) and (min-height: 700px) {

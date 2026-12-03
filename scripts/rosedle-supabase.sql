@@ -2,7 +2,7 @@
 --
 -- Run this once in the Supabase SQL editor (SQL Editor, New query, paste,
 -- Run). Running it again is safe: it only creates what is missing and
--- replaces the functions.
+-- replaces the functions. Nobody's saved games or stats are touched.
 --
 -- One table holds each player's name, stats and today's board. The page
 -- never touches the table directly. It can only call the four functions
@@ -90,10 +90,14 @@ begin
 end $$;
 
 -- Board: everyone's numbers and today's result, with no codes and no guesses.
-create or replace function public.rosedle_board()
+-- win_guesses adds up the guesses behind every win (from each player's guess
+-- distribution), so the page can work out an all-time average.
+-- Its columns changed once, so it is dropped and made again each run.
+drop function if exists public.rosedle_board();
+create function public.rosedle_board()
 returns table (
 	name text, played int, wins int, streak int, max_streak int, last_win int, last_played int,
-	game_day int, game_status text, game_guesses int
+	game_day int, game_status text, game_guesses int, win_guesses int
 )
 language sql stable security definer set search_path = public as $$
 	select
@@ -106,7 +110,11 @@ language sql stable security definer set search_path = public as $$
 		rosedle_int(p.stats, 'lastPlayed'),
 		rosedle_int(p.game, 'day'),
 		case when p.game ->> 'status' in ('playing', 'won', 'lost') then p.game ->> 'status' else '' end,
-		case when jsonb_typeof(p.game -> 'guesses') = 'array' then least(jsonb_array_length(p.game -> 'guesses'), 6) else 0 end
+		case when jsonb_typeof(p.game -> 'guesses') = 'array' then least(jsonb_array_length(p.game -> 'guesses'), 6) else 0 end,
+		(select coalesce(sum(d.n::int * d.i), 0)::int
+			from jsonb_array_elements_text(case when jsonb_typeof(p.stats -> 'dist') = 'array' then p.stats -> 'dist' else '[]'::jsonb end)
+				with ordinality as d(n, i)
+			where d.i <= 6 and d.n ~ '^[0-9]{1,6}$')
 	from rosedle_players p
 	order by p.updated_at desc
 	limit 200;

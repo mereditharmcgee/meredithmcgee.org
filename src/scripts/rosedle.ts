@@ -709,15 +709,79 @@ onPage((signal) => {
 		}
 	}
 
-	// Today's finishers first, fewest guesses on top, then everyone else by streak.
-	function drawBoard(list: BoardRow[]) {
-		const body = familyEl!.querySelector('[data-family-rows]')!;
-		body.replaceChildren();
+	// Which board is showing, and the last list it was drawn from, so the
+	// switch can redraw without asking the database again.
+	let boardView: 'today' | 'all' = 'today';
+	let lastBoard: BoardRow[] = [];
+
+	interface BoardLine { r: BoardRow; rank: number | null; cells: { text: string; muted?: boolean }[]; muted?: boolean }
+
+	// Today: today's finishers first, fewest guesses on top, then everyone else by streak.
+	function todayLines(list: BoardRow[]): BoardLine[] {
 		const day = game.day;
 		const today = (r: BoardRow) => (r.game_day !== day ? 8 : r.game_status === 'won' ? r.game_guesses : r.game_status === 'lost' ? 7 : 8);
 		const streakOf = (r: BoardRow) => (r.last_win >= day - 1 ? r.streak : 0);
-		const sorted = [...list].sort((a, b) => today(a) - today(b) || streakOf(b) - streakOf(a) || a.name.localeCompare(b.name));
-		if (!sorted.length) {
+		return [...list]
+			.sort((a, b) => today(a) - today(b) || streakOf(b) - streakOf(a) || a.name.localeCompare(b.name))
+			.map((r) => {
+				const t = today(r);
+				const result = t <= TRIES ? `${t}/${TRIES}` : t === 7 ? `X/${TRIES}` : R.family.notYet;
+				return { r, rank: null, cells: [{ text: result, muted: t === 8 }, { text: String(streakOf(r)) }, { text: winPct(r) }] };
+			});
+	}
+
+	// All time: lowest average guesses per game first, with a loss counting as
+	// one more than the most guesses allowed. Players with fewer than
+	// minGames games are listed after the ranked ones, without a rank.
+	function allTimeLines(list: BoardRow[]): BoardLine[] {
+		const min = R.family.minGames;
+		const avg = (r: BoardRow) => (r.played > 0 ? ((r.win_guesses ?? 0) + (TRIES + 1) * Math.max(0, r.played - r.wins)) / r.played : Infinity);
+		const sorted = [...list].sort(
+			(a, b) => Number(b.played >= min) - Number(a.played >= min) || avg(a) - avg(b) || b.played - a.played || a.name.localeCompare(b.name),
+		);
+		let rank = 0;
+		let prev = NaN;
+		return sorted.map((r, i) => {
+			const ranked = r.played >= min;
+			const a = avg(r);
+			if (ranked && a !== prev) rank = i + 1;
+			if (ranked) prev = a;
+			return {
+				r,
+				rank: ranked ? rank : null,
+				muted: !ranked,
+				cells: [{ text: r.played > 0 ? a.toFixed(2) : R.family.notYet, muted: r.played === 0 }, { text: String(r.played) }, { text: winPct(r) }],
+			};
+		});
+	}
+
+	const winPct = (r: BoardRow) => String(r.played ? Math.min(100, Math.round((r.wins / r.played) * 100)) : 0);
+
+	function drawBoard(list: BoardRow[]) {
+		lastBoard = list;
+		const el = familyEl!;
+		// The all-time board needs the database's newer board function.
+		const hasAllTime = list.some((r) => typeof r.win_guesses === 'number');
+		if (!hasAllTime) boardView = 'today';
+		const views = el.querySelector<HTMLElement>('[data-views]')!;
+		views.hidden = !hasAllTime;
+		views.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === boardView)));
+		el.querySelector<HTMLElement>('[data-all-note]')!.hidden = boardView !== 'all';
+
+		const C = R.family.columns;
+		const heads = boardView === 'all' ? [C.name, C.avg, C.games, C.winPct] : [C.name, C.today, C.streak, C.winPct];
+		el.querySelector('[data-family-head]')!.replaceChildren(
+			...heads.map((text) => {
+				const th = document.createElement('th');
+				th.scope = 'col';
+				th.textContent = text;
+				return th;
+			}),
+		);
+
+		const body = el.querySelector('[data-family-rows]')!;
+		body.replaceChildren();
+		if (!list.length) {
 			const tr = document.createElement('tr');
 			const td = document.createElement('td');
 			td.colSpan = 4;
@@ -726,27 +790,36 @@ onPage((signal) => {
 			body.append(tr);
 			return;
 		}
-		for (const r of sorted.slice(0, 60)) {
+		const lines = boardView === 'all' ? allTimeLines(list) : todayLines(list);
+		for (const line of lines.slice(0, 60)) {
 			const tr = document.createElement('tr');
-			const isMe = Boolean(me) && r.name.toLowerCase() === me!.name.toLowerCase();
+			const isMe = Boolean(me) && line.r.name.toLowerCase() === me!.name.toLowerCase();
 			if (isMe) tr.dataset.me = '';
-			const t = today(r);
+			if (line.muted) tr.dataset.unranked = '';
 			const name = document.createElement('th');
 			name.scope = 'row';
-			name.textContent = r.name;
+			if (line.rank !== null) {
+				const rank = document.createElement('span');
+				rank.className = 'rd-rank';
+				rank.textContent = `${line.rank}.`;
+				name.append(rank);
+			}
+			name.append(line.r.name);
 			if (isMe) {
 				const you = document.createElement('span');
 				you.className = 'rd-you';
 				you.textContent = ` (${R.family.you})`;
 				name.append(you);
 			}
-			const cells = [t <= TRIES ? `${t}/${TRIES}` : t === 7 ? `X/${TRIES}` : R.family.notYet, String(streakOf(r)), String(r.played ? Math.round((r.wins / r.played) * 100) : 0)];
-			tr.append(name, ...cells.map((text, i) => {
-				const td = document.createElement('td');
-				td.textContent = text;
-				if (i === 0 && t === 8) td.className = 'rd-notyet';
-				return td;
-			}));
+			tr.append(
+				name,
+				...line.cells.map((c) => {
+					const td = document.createElement('td');
+					td.textContent = c.text;
+					if (c.muted) td.className = 'rd-notyet';
+					return td;
+				}),
+			);
 			body.append(tr);
 		}
 	}
@@ -765,6 +838,16 @@ onPage((signal) => {
 			{ signal },
 		);
 		statsBox.querySelector('[data-to-family]')?.addEventListener('click', () => showTab('family'), { signal });
+		familyEl.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
+			b.addEventListener(
+				'click',
+				() => {
+					boardView = b.dataset.view === 'all' ? 'all' : 'today';
+					drawBoard(lastBoard);
+				},
+				{ signal },
+			),
+		);
 
 		familyEl.querySelector('[data-join-form]')!.addEventListener(
 			'submit',

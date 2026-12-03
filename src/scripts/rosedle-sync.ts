@@ -27,6 +27,9 @@ export interface BoardRow {
 	game_day: number;
 	game_status: string;
 	game_guesses: number;
+	// Total guesses behind all of the player's wins. Missing until the
+	// database has the board function from December 2026.
+	win_guesses?: number;
 }
 
 async function rpc<T>(fn: string, args: object): Promise<T> {
