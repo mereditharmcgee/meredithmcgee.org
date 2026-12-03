@@ -12,11 +12,14 @@ export const syncOn = Boolean(SYNC_URL && SYNC_KEY);
 
 export interface Remote {
 	name: string;
+	pid?: string;
 	stats: Record<string, unknown>;
 	game: Record<string, unknown>;
 }
 
 export interface BoardRow {
+	// The player's public id. Missing until the database has the December 2026 setup.
+	pid?: string;
 	name: string;
 	played: number;
 	wins: number;
@@ -27,9 +30,18 @@ export interface BoardRow {
 	game_day: number;
 	game_status: string;
 	game_guesses: number;
-	// Total guesses behind all of the player's wins. Missing until the
-	// database has the board function from December 2026.
+	// Total guesses behind all of the player's wins, and wins by number of
+	// guesses (1 to 6). Missing until the database has the December 2026 setup.
 	win_guesses?: number;
+	dist?: number[];
+}
+
+// One player's result on one day: how many guesses, and whether they won.
+export interface HistoryRow {
+	pid: string;
+	day: number;
+	guesses: number;
+	won: boolean;
 }
 
 async function rpc<T>(fn: string, args: object): Promise<T> {
@@ -57,6 +69,7 @@ export const sync = {
 	get: (code: string) => rpc<Remote | null>('rosedle_get', { p_code: code }),
 	save: (code: string, stats: object, game: object) => rpc<boolean>('rosedle_save', { p_code: code, p_stats: stats, p_game: game }),
 	board: () => rpc<BoardRow[]>('rosedle_board', {}),
+	history: (from: number) => rpc<HistoryRow[]>('rosedle_history', { p_from: from }),
 };
 
 // Tidies a typed code: capitals, no spaces, and the dash in the middle.

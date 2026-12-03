@@ -8,7 +8,8 @@ import wordList from '../data/rosedle-words.txt?raw';
 import { ANSWER, LAUNCH_DATE, ROSEDLE, type Mark } from '../data/rosedle';
 import { DAILY_ANSWERS } from '../data/rosedle-answers';
 import { onPage, reducedMotion } from './page';
-import { cleanCode, sync, syncOn, type BoardRow, type Remote } from './rosedle-sync';
+import { FamilyBoard } from './rosedle-board';
+import { cleanCode, sync, syncOn, type Remote } from './rosedle-sync';
 
 const LENGTH = 5;
 const TRIES = 6;
@@ -40,7 +41,7 @@ const SYNC_KEY = 'rosedle-sync-2';
 type Status = 'playing' | 'won' | 'lost';
 interface Game { day: number; guesses: string[]; status: Status }
 interface Stats { played: number; wins: number; streak: number; maxStreak: number; dist: number[]; lastWin: number; lastPlayed: number }
-interface Me { code: string; name: string }
+interface Me { code: string; name: string; pid?: string }
 
 // Marks each letter of a guess. Letters that are in the right spot claim
 // their match first, so a repeated letter only lights up as many times as
@@ -636,8 +637,8 @@ onPage((signal) => {
 		}
 		if (signal.aborted || me !== mine) return;
 		if (!remote) return forget();
-		if (remote.name && remote.name !== mine.name) {
-			me = { ...mine, name: remote.name };
+		if ((remote.name && remote.name !== mine.name) || (remote.pid && remote.pid !== mine.pid)) {
+			me = { ...mine, name: remote.name || mine.name, pid: remote.pid || mine.pid };
 			write(SYNC_KEY, me);
 		}
 		const local = loadStats();
@@ -696,132 +697,22 @@ onPage((signal) => {
 		if (me) familyEl.querySelector('[data-my-code]')!.textContent = me.code;
 	}
 
+	// The family board's views and player cards (rosedle-board.ts).
+	const familyBoard = familyEl
+		? new FamilyBoard({ el: familyEl.querySelector<HTMLElement>('[data-family-board]')!, signal, today: () => game.day, me: () => me, wordFor: answerFor })
+		: null;
+
+	// Fetches the players and the daily history together. The history only
+	// exists once the database has the December 2026 setup; without it the
+	// board shows Today alone, as before.
 	async function loadBoard() {
-		if (!familyEl || !me) return;
+		if (!familyBoard || !me) return;
 		familyMsg(R.family.loading);
-		try {
-			const list = await sync.board();
-			if (signal.aborted) return;
-			drawBoard(Array.isArray(list) ? list : []);
-			familyMsg('');
-		} catch {
-			familyMsg(R.family.offline);
-		}
-	}
-
-	// Which board is showing, and the last list it was drawn from, so the
-	// switch can redraw without asking the database again.
-	let boardView: 'today' | 'all' = 'today';
-	let lastBoard: BoardRow[] = [];
-
-	interface BoardLine { r: BoardRow; rank: number | null; cells: { text: string; muted?: boolean }[]; muted?: boolean }
-
-	// Today: today's finishers first, fewest guesses on top, then everyone else by streak.
-	function todayLines(list: BoardRow[]): BoardLine[] {
-		const day = game.day;
-		const today = (r: BoardRow) => (r.game_day !== day ? 8 : r.game_status === 'won' ? r.game_guesses : r.game_status === 'lost' ? 7 : 8);
-		const streakOf = (r: BoardRow) => (r.last_win >= day - 1 ? r.streak : 0);
-		return [...list]
-			.sort((a, b) => today(a) - today(b) || streakOf(b) - streakOf(a) || a.name.localeCompare(b.name))
-			.map((r) => {
-				const t = today(r);
-				const result = t <= TRIES ? `${t}/${TRIES}` : t === 7 ? `X/${TRIES}` : R.family.notYet;
-				return { r, rank: null, cells: [{ text: result, muted: t === 8 }, { text: String(streakOf(r)) }, { text: winPct(r) }] };
-			});
-	}
-
-	// All time: lowest average guesses per game first, with a loss counting as
-	// one more than the most guesses allowed. Players with fewer than
-	// minGames games are listed after the ranked ones, without a rank.
-	function allTimeLines(list: BoardRow[]): BoardLine[] {
-		const min = R.family.minGames;
-		const avg = (r: BoardRow) => (r.played > 0 ? ((r.win_guesses ?? 0) + (TRIES + 1) * Math.max(0, r.played - r.wins)) / r.played : Infinity);
-		const sorted = [...list].sort(
-			(a, b) => Number(b.played >= min) - Number(a.played >= min) || avg(a) - avg(b) || b.played - a.played || a.name.localeCompare(b.name),
-		);
-		let rank = 0;
-		let prev = NaN;
-		return sorted.map((r, i) => {
-			const ranked = r.played >= min;
-			const a = avg(r);
-			if (ranked && a !== prev) rank = i + 1;
-			if (ranked) prev = a;
-			return {
-				r,
-				rank: ranked ? rank : null,
-				muted: !ranked,
-				cells: [{ text: r.played > 0 ? a.toFixed(2) : R.family.notYet, muted: r.played === 0 }, { text: String(r.played) }, { text: winPct(r) }],
-			};
-		});
-	}
-
-	const winPct = (r: BoardRow) => String(r.played ? Math.min(100, Math.round((r.wins / r.played) * 100)) : 0);
-
-	function drawBoard(list: BoardRow[]) {
-		lastBoard = list;
-		const el = familyEl!;
-		// The all-time board needs the database's newer board function.
-		const hasAllTime = list.some((r) => typeof r.win_guesses === 'number');
-		if (!hasAllTime) boardView = 'today';
-		const views = el.querySelector<HTMLElement>('[data-views]')!;
-		views.hidden = !hasAllTime;
-		views.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === boardView)));
-		el.querySelector<HTMLElement>('[data-all-note]')!.hidden = boardView !== 'all';
-
-		const C = R.family.columns;
-		const heads = boardView === 'all' ? [C.name, C.avg, C.games, C.winPct] : [C.name, C.today, C.streak, C.winPct];
-		el.querySelector('[data-family-head]')!.replaceChildren(
-			...heads.map((text) => {
-				const th = document.createElement('th');
-				th.scope = 'col';
-				th.textContent = text;
-				return th;
-			}),
-		);
-
-		const body = el.querySelector('[data-family-rows]')!;
-		body.replaceChildren();
-		if (!list.length) {
-			const tr = document.createElement('tr');
-			const td = document.createElement('td');
-			td.colSpan = 4;
-			td.textContent = R.family.empty;
-			tr.append(td);
-			body.append(tr);
-			return;
-		}
-		const lines = boardView === 'all' ? allTimeLines(list) : todayLines(list);
-		for (const line of lines.slice(0, 60)) {
-			const tr = document.createElement('tr');
-			const isMe = Boolean(me) && line.r.name.toLowerCase() === me!.name.toLowerCase();
-			if (isMe) tr.dataset.me = '';
-			if (line.muted) tr.dataset.unranked = '';
-			const name = document.createElement('th');
-			name.scope = 'row';
-			if (line.rank !== null) {
-				const rank = document.createElement('span');
-				rank.className = 'rd-rank';
-				rank.textContent = `${line.rank}.`;
-				name.append(rank);
-			}
-			name.append(line.r.name);
-			if (isMe) {
-				const you = document.createElement('span');
-				you.className = 'rd-you';
-				you.textContent = ` (${R.family.you})`;
-				name.append(you);
-			}
-			tr.append(
-				name,
-				...line.cells.map((c) => {
-					const td = document.createElement('td');
-					td.textContent = c.text;
-					if (c.muted) td.className = 'rd-notyet';
-					return td;
-				}),
-			);
-			body.append(tr);
-		}
+		const [players, history] = await Promise.allSettled([sync.board(), sync.history(1)]);
+		if (signal.aborted) return;
+		if (players.status === 'rejected') return familyMsg(R.family.offline);
+		familyBoard.set(Array.isArray(players.value) ? players.value : [], history.status === 'fulfilled' && Array.isArray(history.value) ? history.value : null);
+		familyMsg('');
 	}
 
 	if (familyEl) {
@@ -838,16 +729,6 @@ onPage((signal) => {
 			{ signal },
 		);
 		statsBox.querySelector('[data-to-family]')?.addEventListener('click', () => showTab('family'), { signal });
-		familyEl.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
-			b.addEventListener(
-				'click',
-				() => {
-					boardView = b.dataset.view === 'all' ? 'all' : 'today';
-					drawBoard(lastBoard);
-				},
-				{ signal },
-			),
-		);
 
 		familyEl.querySelector('[data-join-form]')!.addEventListener(
 			'submit',
@@ -865,6 +746,7 @@ onPage((signal) => {
 					me = { code, name };
 					write(SYNC_KEY, me);
 					await sync.save(code, loadStats(), game).catch(() => {});
+					await pull();
 					input.value = '';
 					renderFamily();
 					await loadBoard();
@@ -891,7 +773,7 @@ onPage((signal) => {
 				try {
 					const remote = await sync.get(code);
 					if (!remote) return familyMsg(R.family.badCode);
-					me = { code, name: remote.name };
+					me = { code, name: remote.name, pid: remote.pid };
 					write(SYNC_KEY, me);
 					input.value = '';
 					await pull();

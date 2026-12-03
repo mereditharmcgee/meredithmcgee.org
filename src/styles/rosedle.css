@@ -150,12 +150,61 @@
 .rd-family-msg:empty { display: none; }
 /* The Today / All time switch. The chosen side is a raised pill, so it
    shows by shape as well as color. */
-.rd-views { display: inline-flex; align-self: flex-start; gap: 2px; padding: 3px; border-radius: 999px; background: var(--linen); }
+.rd-views { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 20px; background: var(--linen); }
 .rd-views[hidden] { display: none; }
-.rd-views button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 700; font-size: 15px; line-height: 1.2; cursor: pointer; }
+.rd-views button { flex: 1 1 auto; padding: 7px 6px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 700; font-size: 14px; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .rd-views button[aria-pressed='true'] { background: var(--paper); color: var(--brand); box-shadow: 0 1px 3px rgb(34 16 19 / .2); }
 .rd-rank { margin-right: 6px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rd-table tr[data-unranked] th, .rd-table tr[data-unranked] td { color: var(--muted); font-weight: 400; }
+
+/* The rest of the family board: the totals line, names that open a card,
+   columns that sort, yesterday's podium, records, word recaps and cards. */
+.rd-totals { color: var(--tea-700); }
+.rd-totals[hidden] { display: none; }
+.rd-name { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer; }
+.rd-name:hover { color: var(--brand); text-decoration-color: currentColor; }
+.rd-sort { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+.rd-sort[aria-pressed='true'] { color: var(--brand); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.rd-sort:hover { color: var(--brand); }
+
+.rd-yesterday, .rd-records-box { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rd-podium { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 8px; }
+.rd-podium li { display: flex; flex-direction: column; gap: 6px; min-width: 0; text-align: center; }
+.rd-podium-names { font-weight: 700; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.rd-podium-step { display: flex; flex-direction: column; justify-content: center; gap: 2px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--line); color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.rd-podium-place { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 20px; line-height: 1; }
+.rd-podium li[data-place='1'] .rd-podium-step { height: 76px; background: var(--rd-correct); color: var(--paper); }
+.rd-podium li[data-place='2'] .rd-podium-step { height: 58px; background: var(--rd-present); }
+.rd-podium li[data-place='3'] .rd-podium-step { height: 44px; }
+.rd-lastwin { font-weight: 700; color: var(--brand); }
+
+.rd-records { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.rd-records div { display: flex; flex-direction: column; gap: 1px; }
+.rd-records dt { font-size: 14px; color: var(--tea-700); }
+.rd-records dd { margin: 0; font-weight: 700; font-size: 16px; line-height: 1.35; }
+
+.rd-word-extremes { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--linen); }
+.rd-word-extremes p { font-size: 16px; font-weight: 700; }
+.rd-words { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rd-words li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rd-word-head { display: flex; align-items: baseline; gap: 10px; }
+.rd-word-num { font-size: 14px; color: var(--tea-700); font-variant-numeric: tabular-nums; }
+.rd-word { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 22px; letter-spacing: .06em; color: var(--brand); }
+
+.rd-card-name { color: var(--ink); }
+.rd-card-name:focus { outline: none; }
+.rd-card-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; text-align: center; }
+.rd-card-stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; }
+.rd-card-stats dt { font-size: 12px; line-height: 1.25; color: var(--tea-700); }
+.rd-card-stats dd { margin: 0; font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: 24px; line-height: 1; color: var(--brand); font-variant-numeric: tabular-nums; }
+.rd-badges { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.rd-badges li { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border: 1.5px solid var(--rd-correct); border-radius: var(--radius-md); background: var(--raspberry-50); }
+.rd-badge-name { font-weight: 700; font-size: 15px; color: var(--brand); }
+.rd-badge-text { font-size: 13px; line-height: 1.3; color: var(--muted); }
+.rd-spark { width: 168px; height: 44px; overflow: visible; }
+.rd-spark polyline { fill: none; stroke: var(--rd-correct); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.rd-spark circle { fill: var(--rd-correct); }
+.rd-spark .rd-spark-loss { fill: var(--paper); stroke: var(--rd-correct); stroke-width: 1.5; }
 
 /* Wider screens: the board and keyboard sit together in the middle */
 @media (min-width: 700px) and (min-height: 700px) {
