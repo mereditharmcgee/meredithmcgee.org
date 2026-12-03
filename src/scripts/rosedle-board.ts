@@ -116,7 +116,28 @@ export function perfectWeeks(history: HistoryRow[], pid: string) {
 	return n;
 }
 
-export function badgesOf(r: BoardRow, history: HistoryRow[]) {
+// The winners of every finished week or month in the history, newest first.
+// Everyone tied on the most points shares the win.
+export interface Champion { start: number; end: number; pids: string[]; points: number }
+const endOfMonth = (start: number) => {
+	const d = dateOf(start);
+	return start + new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate() - 1;
+};
+export function champions(history: HistoryRow[], today: number, kind: 'week' | 'month'): Champion[] {
+	const startOf = kind === 'week' ? weekStartOf : monthStartOf;
+	const current = startOf(today);
+	const starts = [...new Set(history.map((x) => startOf(x.day)))].filter((s) => s < current).sort((a, b) => b - a);
+	const out: Champion[] = [];
+	for (const start of starts) {
+		const end = kind === 'week' ? start + 6 : endOfMonth(start);
+		const table = standings(history, Math.max(1, start), end);
+		if (!table.length || table[0].points <= 0) continue;
+		out.push({ start, end, points: table[0].points, pids: table.filter((s) => s.points === table[0].points).map((s) => s.pid) });
+	}
+	return out;
+}
+
+export function badgesOf(r: BoardRow, history: HistoryRow[], titles: { week: number; month: number } = { week: 0, month: 0 }) {
 	const dist = r.dist ?? [];
 	const out: { key: BadgeKey; count: number }[] = [];
 	if ((dist[0] ?? 0) > 0) out.push({ key: 'firstTry', count: dist[0] });
@@ -125,6 +146,8 @@ export function badgesOf(r: BoardRow, history: HistoryRow[]) {
 	const weeks = r.pid ? perfectWeeks(history, r.pid) : 0;
 	if (weeks > 0) out.push({ key: 'perfectWeek', count: weeks });
 	if (r.played >= 30) out.push({ key: 'regular', count: 1 });
+	if (titles.week > 0) out.push({ key: 'weeklyChamp', count: titles.week });
+	if (titles.month > 0) out.push({ key: 'monthlyChamp', count: titles.month });
 	return out;
 }
 
@@ -153,6 +176,9 @@ export class FamilyBoard {
 	private card: string | null = null;
 	private players: BoardRow[] = [];
 	private history: HistoryRow[] | null = null;
+	// Every finished week's and month's winners, newest first, worked out on each draw.
+	private weekChamps: Champion[] = [];
+	private monthChamps: Champion[] = [];
 	private out: HTMLElement;
 
 	constructor(private o: Options) {
@@ -210,6 +236,8 @@ export class FamilyBoard {
 		views.hidden = !full;
 		if (!full) this.view = 'today';
 		views.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === this.view)));
+		this.weekChamps = full ? champions(this.history!, this.o.today(), 'week') : [];
+		this.monthChamps = full ? champions(this.history!, this.o.today(), 'month') : [];
 		this.renderTotals(full);
 
 		const parts: Node[] = [];
@@ -256,6 +284,7 @@ export class FamilyBoard {
 			if (line.rank) name.append(h('span', { class: 'rd-rank' }, `${line.rank}.`));
 			name.append(full && line.pid ? h('button', { type: 'button', class: 'rd-name', 'data-card': line.pid }, line.name) : line.name);
 			if (me) name.append(h('span', { class: 'rd-you' }, ` (${F.you})`));
+			if (line.pid) name.append(...this.trophiesFor(line.pid));
 			body.append(
 				h(
 					'tr',
@@ -266,6 +295,15 @@ export class FamilyBoard {
 			);
 		}
 		return h('table', { class: 'rd-table' }, h('caption', { class: 'sr-only' }, F.heading), h('thead', {}, head), body);
+	}
+
+	// The latest week's and month's winners carry a trophy next to their name.
+	private trophiesFor(pid: string): Node[] {
+		const T = F.trophies;
+		const out: Node[] = [];
+		if (this.weekChamps[0]?.pids.includes(pid)) out.push(h('span', { class: 'rd-trophy', role: 'img', title: T.weekTitle, 'aria-label': T.weekTitle }, T.week));
+		if (this.monthChamps[0]?.pids.includes(pid)) out.push(h('span', { class: 'rd-trophy', role: 'img', title: T.monthTitle, 'aria-label': T.monthTitle }, T.month));
+		return out;
 	}
 
 	private todayView(full: boolean): Node[] {
@@ -336,15 +374,24 @@ export class FamilyBoard {
 		}
 		parts.push(h('p', { class: 'caption' }, kind === 'week' ? F.pointsNote : F.monthNote));
 
-		// Last week's or last month's winner, once there was one.
-		const prevEnd = start - 1;
-		if (prevEnd >= 1) {
-			const prevStart = kind === 'week' ? weekStartOf(prevEnd) : monthStartOf(prevEnd);
-			const last = standings(history, Math.max(1, prevStart), prevEnd);
-			if (last.length && last[0].points > 0) {
-				const top = last.filter((s) => s.points === last[0].points).map((s) => s.pid);
-				parts.push(h('p', { class: 'rd-lastwin' }, fill(kind === 'week' ? F.lastWeek : F.lastMonth, { names: this.names(top), points: last[0].points })));
-			}
+		// Last week's or last month's winner, then every earlier winner.
+		const champs = kind === 'week' ? this.weekChamps : this.monthChamps;
+		const icon = F.trophies[kind];
+		let earlier = champs;
+		if (champs[0] && champs[0].end === start - 1) {
+			parts.push(h('p', { class: 'rd-lastwin' }, `${icon} `, fill(kind === 'week' ? F.lastWeek : F.lastMonth, { names: this.names(champs[0].pids), points: champs[0].points })));
+			earlier = champs.slice(1);
+		}
+		if (earlier.length) {
+			const when = (c: Champion) => (kind === 'week' ? fill(F.weekLabel, { date: shortDate(c.start) }) : monthName(c.start));
+			parts.push(
+				h(
+					'section',
+					{ class: 'rd-trophies' },
+					h('h3', { class: 'label' }, F.trophyCase),
+					h('ol', {}, ...earlier.map((c) => h('li', {}, `${icon} `, fill(F.trophyLine, { when: when(c), names: this.names(c.pids), points: c.points })))),
+				),
+			);
 		}
 		return parts;
 	}
@@ -478,7 +525,10 @@ export class FamilyBoard {
 			),
 		);
 
-		const earned = badgesOf(r, history);
+		const earned = badgesOf(r, history, {
+			week: this.weekChamps.filter((c) => c.pids.includes(pid)).length,
+			month: this.monthChamps.filter((c) => c.pids.includes(pid)).length,
+		});
 		const badges = earned.length
 			? h(
 					'ul',
@@ -508,7 +558,7 @@ export class FamilyBoard {
 
 		const parts: Node[] = [
 			h('button', { type: 'button', class: 'rd-linkbtn', 'data-back': true }, `← ${F.back}`),
-			h('h3', { class: 'h4 rd-card-name', tabindex: '-1', 'data-focus': true }, r.name, me ? h('span', { class: 'rd-you' }, ` (${F.you})`) : null),
+			h('h3', { class: 'h4 rd-card-name', tabindex: '-1', 'data-focus': true }, r.name, me ? h('span', { class: 'rd-you' }, ` (${F.you})`) : null, ...this.trophiesFor(pid)),
 			stats,
 			h('section', {}, h('h3', { class: 'label' }, K.guesses), chart),
 			h('section', {}, h('h3', { class: 'label' }, K.badges), badges),
