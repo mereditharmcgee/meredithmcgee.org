@@ -143,7 +143,7 @@ export const ROSEDLE = {
 		notYet: 'Not yet',
 		empty: 'Nobody has joined yet.',
 		yourCode: 'Your code',
-		codeHelp: 'Enter this code in Rosedle on another phone or computer to keep the same streak there.',
+		codeHelp: 'Enter this code in Rosedle on another phone or computer to keep the same streak there. Keep it to yourself, since anyone with it can play as you.',
 		copy: 'Copy',
 		copied: 'Copied',
 		leave: 'Sign out on this device',
