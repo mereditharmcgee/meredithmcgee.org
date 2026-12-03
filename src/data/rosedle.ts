@@ -100,6 +100,12 @@ export const ROSEDLE = {
 		// {names} and {points} are filled in.
 		lastWeek: 'Last week’s winner: {names} with {points} points.',
 		lastMonth: 'Last month’s winner: {names} with {points} points.',
+		// Trophies for the winner of each finished week and month. The latest
+		// winner's trophy sits next to their name on every board.
+		trophies: { week: '🏆', month: '👑', weekTitle: 'Last week’s winner', monthTitle: 'Last month’s winner' },
+		trophyCase: 'Trophy case',
+		// {when}, {names} and {points} are filled in.
+		trophyLine: '{when}: {names}, {points} points',
 		periodEmpty: 'No results saved for this stretch yet.',
 		records: { heading: 'Family records', firstTry: 'First-try club', streak: 'Longest streak', games: 'Most games', clutch: 'Sixth-guess saves' },
 		wordsToughest: 'Toughest so far: {word}, average {avg}',
@@ -130,6 +136,8 @@ export const ROSEDLE = {
 			hotStreak: { label: 'Hot streak', text: 'Won 7 days in a row' },
 			perfectWeek: { label: 'Perfect week', text: 'Won every day from Monday to Sunday' },
 			regular: { label: 'Regular', text: 'Played 30 games' },
+			weeklyChamp: { label: '🏆 Weekly champ', text: 'Won a week' },
+			monthlyChamp: { label: '👑 Monthly champ', text: 'Won a month' },
 		},
 		you: 'you',
 		notYet: 'Not yet',

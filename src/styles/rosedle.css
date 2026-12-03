@@ -177,6 +177,9 @@
 .rd-podium li[data-place='2'] .rd-podium-step { height: 58px; background: var(--rd-present); }
 .rd-podium li[data-place='3'] .rd-podium-step { height: 44px; }
 .rd-lastwin { font-weight: 700; color: var(--brand); }
+.rd-trophy { margin-left: 6px; font-size: 15px; line-height: 1; }
+.rd-trophies { display: flex; flex-direction: column; gap: 6px; }
+.rd-trophies ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
 
 .rd-records { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .rd-records div { display: flex; flex-direction: column; gap: 1px; }
