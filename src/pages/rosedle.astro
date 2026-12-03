@@ -148,13 +148,13 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 						</form>
 					</div>
 					<div class="rd-panel" data-family-board hidden>
-						<table class="rd-table">
-							<caption class="sr-only">{F.heading}</caption>
-							<thead>
-								<tr><th scope="col">{F.columns.name}</th><th scope="col">{F.columns.today}</th><th scope="col">{F.columns.streak}</th><th scope="col">{F.columns.winPct}</th></tr>
-							</thead>
-							<tbody data-family-rows></tbody>
-						</table>
+						<p class="caption rd-totals" data-totals hidden></p>
+						<div class="rd-views" role="group" aria-label={F.viewsLabel} data-views hidden>
+							{(['today', 'week', 'month', 'all', 'words'] as const).map((v) => (
+								<button type="button" data-view={v} aria-pressed={v === 'today' ? 'true' : 'false'}>{F.views[v]}</button>
+							))}
+						</div>
+						<div class="rd-panel" data-board-view></div>
 						<div class="rd-code-box">
 							<div>
 								<p class="label">{F.yourCode}</p>

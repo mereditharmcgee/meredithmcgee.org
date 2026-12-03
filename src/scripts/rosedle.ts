@@ -8,7 +8,8 @@ import wordList from '../data/rosedle-words.txt?raw';
 import { ANSWER, LAUNCH_DATE, ROSEDLE, type Mark } from '../data/rosedle';
 import { DAILY_ANSWERS } from '../data/rosedle-answers';
 import { onPage, reducedMotion } from './page';
-import { cleanCode, sync, syncOn, type BoardRow, type Remote } from './rosedle-sync';
+import { FamilyBoard } from './rosedle-board';
+import { cleanCode, sync, syncOn, type Remote } from './rosedle-sync';
 
 const LENGTH = 5;
 const TRIES = 6;
@@ -40,7 +41,7 @@ const SYNC_KEY = 'rosedle-sync-2';
 type Status = 'playing' | 'won' | 'lost';
 interface Game { day: number; guesses: string[]; status: Status }
 interface Stats { played: number; wins: number; streak: number; maxStreak: number; dist: number[]; lastWin: number; lastPlayed: number }
-interface Me { code: string; name: string }
+interface Me { code: string; name: string; pid?: string }
 
 // Marks each letter of a guess. Letters that are in the right spot claim
 // their match first, so a repeated letter only lights up as many times as
@@ -636,8 +637,8 @@ onPage((signal) => {
 		}
 		if (signal.aborted || me !== mine) return;
 		if (!remote) return forget();
-		if (remote.name && remote.name !== mine.name) {
-			me = { ...mine, name: remote.name };
+		if ((remote.name && remote.name !== mine.name) || (remote.pid && remote.pid !== mine.pid)) {
+			me = { ...mine, name: remote.name || mine.name, pid: remote.pid || mine.pid };
 			write(SYNC_KEY, me);
 		}
 		const local = loadStats();
@@ -696,59 +697,22 @@ onPage((signal) => {
 		if (me) familyEl.querySelector('[data-my-code]')!.textContent = me.code;
 	}
 
-	async function loadBoard() {
-		if (!familyEl || !me) return;
-		familyMsg(R.family.loading);
-		try {
-			const list = await sync.board();
-			if (signal.aborted) return;
-			drawBoard(Array.isArray(list) ? list : []);
-			familyMsg('');
-		} catch {
-			familyMsg(R.family.offline);
-		}
-	}
+	// The family board's views and player cards (rosedle-board.ts).
+	const familyBoard = familyEl
+		? new FamilyBoard({ el: familyEl.querySelector<HTMLElement>('[data-family-board]')!, signal, today: () => game.day, me: () => me, wordFor: answerFor })
+		: null;
 
-	// Today's finishers first, fewest guesses on top, then everyone else by streak.
-	function drawBoard(list: BoardRow[]) {
-		const body = familyEl!.querySelector('[data-family-rows]')!;
-		body.replaceChildren();
-		const day = game.day;
-		const today = (r: BoardRow) => (r.game_day !== day ? 8 : r.game_status === 'won' ? r.game_guesses : r.game_status === 'lost' ? 7 : 8);
-		const streakOf = (r: BoardRow) => (r.last_win >= day - 1 ? r.streak : 0);
-		const sorted = [...list].sort((a, b) => today(a) - today(b) || streakOf(b) - streakOf(a) || a.name.localeCompare(b.name));
-		if (!sorted.length) {
-			const tr = document.createElement('tr');
-			const td = document.createElement('td');
-			td.colSpan = 4;
-			td.textContent = R.family.empty;
-			tr.append(td);
-			body.append(tr);
-			return;
-		}
-		for (const r of sorted.slice(0, 60)) {
-			const tr = document.createElement('tr');
-			const isMe = Boolean(me) && r.name.toLowerCase() === me!.name.toLowerCase();
-			if (isMe) tr.dataset.me = '';
-			const t = today(r);
-			const name = document.createElement('th');
-			name.scope = 'row';
-			name.textContent = r.name;
-			if (isMe) {
-				const you = document.createElement('span');
-				you.className = 'rd-you';
-				you.textContent = ` (${R.family.you})`;
-				name.append(you);
-			}
-			const cells = [t <= TRIES ? `${t}/${TRIES}` : t === 7 ? `X/${TRIES}` : R.family.notYet, String(streakOf(r)), String(r.played ? Math.round((r.wins / r.played) * 100) : 0)];
-			tr.append(name, ...cells.map((text, i) => {
-				const td = document.createElement('td');
-				td.textContent = text;
-				if (i === 0 && t === 8) td.className = 'rd-notyet';
-				return td;
-			}));
-			body.append(tr);
-		}
+	// Fetches the players and the daily history together. The history only
+	// exists once the database has the December 2026 setup; without it the
+	// board shows Today alone, as before.
+	async function loadBoard() {
+		if (!familyBoard || !me) return;
+		familyMsg(R.family.loading);
+		const [players, history] = await Promise.allSettled([sync.board(), sync.history(1)]);
+		if (signal.aborted) return;
+		if (players.status === 'rejected') return familyMsg(R.family.offline);
+		familyBoard.set(Array.isArray(players.value) ? players.value : [], history.status === 'fulfilled' && Array.isArray(history.value) ? history.value : null);
+		familyMsg('');
 	}
 
 	if (familyEl) {
@@ -782,6 +746,7 @@ onPage((signal) => {
 					me = { code, name };
 					write(SYNC_KEY, me);
 					await sync.save(code, loadStats(), game).catch(() => {});
+					await pull();
 					input.value = '';
 					renderFamily();
 					await loadBoard();
@@ -808,7 +773,7 @@ onPage((signal) => {
 				try {
 					const remote = await sync.get(code);
 					if (!remote) return familyMsg(R.family.badCode);
-					me = { code, name: remote.name };
+					me = { code, name: remote.name, pid: remote.pid };
 					write(SYNC_KEY, me);
 					input.value = '';
 					await pull();
