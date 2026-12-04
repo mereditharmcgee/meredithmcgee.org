@@ -123,6 +123,7 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 						<p class="label">{R.stats.next}</p>
 						<p class="rd-clock" data-clock>00:00:00</p>
 						<p class="caption">{R.stats.tease}</p>
+						<p class="rd-lost-word" data-lost-word hidden></p>
 					</div>
 					<div class="rd-share-box">
 						<button class="btn solid rd-share" type="button" data-share>{R.stats.share}</button>
@@ -131,7 +132,10 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 					<textarea class="rd-share-text" data-share-text readonly rows="9" aria-label="Your results" hidden></textarea>
 					{familyOn && <button class="rd-linkbtn" type="button" data-to-family>{F.nudge}</button>}
 				</div>
-				<button class="rd-linkbtn" type="button" data-open-archive>{R.practice.open}</button>
+				<div class="rd-stat-links">
+					<button class="rd-linkbtn" type="button" data-open-garden>{R.garden.open}</button>
+					<button class="rd-linkbtn" type="button" data-open-archive>{R.practice.open}</button>
+				</div>
 			</div>
 			{familyOn && (
 				<div class="rd-panel" id="rd-panel-family" role="tabpanel" aria-labelledby="rd-tab-family" data-family hidden>
@@ -174,6 +178,14 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 					<p class="caption rd-family-msg" data-family-msg role="status" aria-live="polite"></p>
 				</div>
 			)}
+		</dialog>
+
+		<dialog class="rd-dialog" id="rd-garden" aria-labelledby="rd-garden-h">
+			<button class="rd-close" type="button" data-close aria-label="Close">&times;</button>
+			<h2 class="h3" id="rd-garden-h" tabindex="-1" autofocus>{R.garden.heading}</h2>
+			<p class="caption">{R.garden.intro}</p>
+			<div class="rd-panel" data-garden></div>
+			<button class="rd-linkbtn" type="button" data-garden-catchup>{R.garden.catchUp}</button>
 		</dialog>
 
 		<dialog class="rd-dialog" id="rd-archive" aria-labelledby="rd-archive-h">
