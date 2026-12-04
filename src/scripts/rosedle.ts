@@ -8,8 +8,8 @@ import wordList from '../data/rosedle-words.txt?raw';
 import { ANSWER, LAUNCH_DATE, ROSEDLE, type Mark } from '../data/rosedle';
 import { DAILY_ANSWERS } from '../data/rosedle-answers';
 import { onPage, reducedMotion } from './page';
-import { dateOf, FamilyBoard } from './rosedle-board';
-import { cleanCode, sync, syncOn, type Remote } from './rosedle-sync';
+import { dateOf, daySummary, FamilyBoard } from './rosedle-board';
+import { cleanCode, sync, syncOn, type HistoryRow, type Remote } from './rosedle-sync';
 
 const LENGTH = 5;
 const TRIES = 6;
@@ -39,6 +39,9 @@ const STATS_KEY = 'rosedle-stats-2';
 const SYNC_KEY = 'rosedle-sync-2';
 // Catch-up games for past days, by puzzle number. Kept on this device only.
 const PRACTICE_KEY = 'rosedle-practice-2';
+// Every finished day's result on this device, by puzzle number: guesses and
+// whether it was won. It feeds the word garden.
+const LOG_KEY = 'rosedle-log-2';
 
 type Status = 'playing' | 'won' | 'lost';
 interface Game { day: number; guesses: string[]; status: Status }
@@ -277,6 +280,7 @@ onPage((signal) => {
 	}
 
 	function finish(fresh: boolean) {
+		if (!practicing) logResult();
 		if (practicing) {
 			const msg = game.status === 'won' ? R.messages.wins[game.guesses.length - 1] : R.messages.lose.replace('{word}', answerFor(game.day).toUpperCase());
 			toast(msg, game.status === 'won' ? 2200 : 5000);
@@ -466,6 +470,10 @@ onPage((signal) => {
 
 		const doneBox = statsBox.querySelector<HTMLElement>('[data-done]')!;
 		doneBox.hidden = g.status === 'playing';
+		// After a loss, the word stays here for the rest of the day.
+		const lost = statsBox.querySelector<HTMLElement>('[data-lost-word]')!;
+		lost.hidden = g.status !== 'lost';
+		lost.textContent = g.status === 'lost' ? R.stats.lostWord.replace('{word}', answerFor(g.day).toUpperCase()) : '';
 	}
 
 	function tickClock() {
@@ -871,7 +879,7 @@ onPage((signal) => {
 
 	function startPractice(day: number) {
 		if (day < 1 || day >= today) return;
-		for (const d of [archive, statsBox, help]) if (d.open) d.close();
+		for (const d of [archive, statsBox, help, garden]) if (d.open) d.close();
 		toastEl.classList.remove('on');
 		practicing = true;
 		const saved = checkGame(readPractice()[String(day)] !== undefined ? { day, guesses: readPractice()[String(day)] } : null, day);
@@ -926,7 +934,7 @@ onPage((signal) => {
 			list.replaceChildren(...items);
 		};
 		draw(new Map());
-		for (const d of [statsBox, help]) if (d.open) d.close();
+		for (const d of [statsBox, help, garden]) if (d.open) d.close();
 		if (!archive.open) archive.showModal();
 		// Days played for real, from the family board's history.
 		const mine = me;
@@ -941,6 +949,135 @@ onPage((signal) => {
 			}
 		}
 	}
+
+	// Your word garden.
+	const garden = document.getElementById('rd-garden') as HTMLDialogElement;
+	interface Played { day: number; guesses: number; won: boolean; late?: boolean }
+
+	function logResult() {
+		if (game.status === 'playing') return;
+		const log = read<Record<string, unknown>>(LOG_KEY) ?? {};
+		log[String(game.day)] = { g: game.guesses.length, w: game.status === 'won' };
+		write(LOG_KEY, log);
+	}
+
+	// Everything this player has finished: this device's log, plus the family
+	// board's history when joined, plus catch-up games marked as late.
+	function playedWords(history: HistoryRow[] | null) {
+		const out = new Map<number, Played>();
+		for (const [d, v] of Object.entries(read<Record<string, unknown>>(LOG_KEY) ?? {})) {
+			const day = Number(d);
+			const r = v as { g?: unknown; w?: unknown };
+			if (Number.isInteger(day) && day >= 1 && day <= today && typeof r.w === 'boolean' && Number.isInteger(r.g) && (r.g as number) >= 1 && (r.g as number) <= TRIES) {
+				out.set(day, { day, guesses: r.g as number, won: r.w });
+			}
+		}
+		const pid = me?.pid;
+		if (history && pid) for (const h of history) if (h.pid === pid && h.day <= today) out.set(h.day, { day: h.day, guesses: h.guesses, won: h.won });
+		for (const [d, v] of Object.entries(readPractice())) {
+			const day = Number(d);
+			const g = checkGame({ day, guesses: v }, day);
+			if (g && g.status !== 'playing' && day < today && !out.has(day)) out.set(day, { day, guesses: g.guesses.length, won: g.status === 'won', late: true });
+		}
+		return [...out.values()].sort((a, b) => b.day - a.day);
+	}
+
+	function drawGarden(history: HistoryRow[] | null) {
+		const G = R.garden;
+		const box = garden.querySelector('[data-garden]')!;
+		const words = playedWords(history);
+		const word = (d: number) => answerFor(d).toUpperCase();
+		const parts: Node[] = [];
+		if (!words.length) {
+			const p = document.createElement('p');
+			p.className = 'caption';
+			p.textContent = G.empty;
+			box.replaceChildren(p);
+			return;
+		}
+
+		// A few lines about how it's gone, from real games only.
+		const real = words.filter((w) => !w.late);
+		const lines: string[] = [];
+		const wins = real.filter((w) => w.won);
+		if (wins.length) {
+			const best = wins.reduce((a, b) => (b.guesses < a.guesses ? b : a));
+			lines.push(G.best.replace('{word}', word(best.day)).replace('{n}', `${best.guesses}/${TRIES}`));
+		}
+		const score = (w: { guesses: number; won: boolean }) => (w.won ? w.guesses : TRIES + 1);
+		const hardest = real.reduce<Played | null>((a, b) => (!a || score(b) > score(a) ? b : a), null);
+		if (hardest && real.length >= 2 && (!hardest.won || hardest.guesses >= 5)) lines.push(G.trouble.replace('{word}', word(hardest.day)));
+		if (history) {
+			const rated = real.filter((w) => w.day < today || w.day === today).map((w) => ({ w, s: daySummary(history, w.day) })).filter((x) => x.s.played >= 2);
+			if (rated.length >= 2) {
+				const beat = rated.filter((x) => score(x.w) < x.s.avg).length;
+				lines.push(G.beat.replace('{b}', String(beat)).replace('{n}', String(rated.length)));
+			}
+			const past = [...new Set(history.map((h) => h.day))].filter((d) => d < today).map((d) => ({ d, s: daySummary(history, d) })).filter((x) => x.s.played >= 3);
+			if (past.length) {
+				const tough = past.reduce((a, b) => (b.s.avg > a.s.avg ? b : a));
+				lines.push(G.familyToughest.replace('{word}', word(tough.d)).replace('{avg}', tough.s.avg.toFixed(2)));
+			}
+		}
+		if (lines.length) {
+			const ul = document.createElement('ul');
+			ul.className = 'rd-garden-lines';
+			for (const t of lines) {
+				const li = document.createElement('li');
+				li.textContent = t;
+				ul.append(li);
+			}
+			parts.push(ul);
+		}
+
+		const section = (title: string, list: Played[], kind: 'bloom' | 'away') => {
+			if (!list.length) return;
+			const sec = document.createElement('section');
+			sec.className = 'rd-garden-section';
+			const h = document.createElement('h3');
+			h.className = 'label';
+			h.textContent = title;
+			const ol = document.createElement('ol');
+			ol.className = 'rd-garden-grid';
+			for (const w of list) {
+				const li = document.createElement('li');
+				li.className = `rd-flower rd-flower-${kind}`;
+				if (w.late) li.dataset.late = '';
+				const name = document.createElement('span');
+				name.className = 'rd-flower-word';
+				name.textContent = word(w.day);
+				const meta = document.createElement('span');
+				meta.className = 'rd-flower-meta';
+				meta.textContent = `No. ${w.day}, ${w.won ? w.guesses : 'X'}/${TRIES}${w.late ? `, ${G.late}` : ''}`;
+				li.append(name, meta);
+				ol.append(li);
+			}
+			sec.append(h, ol);
+			parts.push(sec);
+		};
+		section(G.bloom, words.filter((w) => w.won), 'bloom');
+		section(G.away, words.filter((w) => !w.won), 'away');
+		box.replaceChildren(...parts);
+	}
+
+	async function openGarden() {
+		drawGarden(null);
+		for (const d of [statsBox, help, archive]) if (d.open) d.close();
+		if (!garden.open) garden.showModal();
+		if (!me?.pid) return;
+		try {
+			const rows = await sync.history(1);
+			if (signal.aborted || !garden.open) return;
+			drawGarden(Array.isArray(rows) ? rows : null);
+		} catch {
+			// Without the history, the garden shows what this device saved.
+		}
+	}
+
+	statsBox.querySelector('[data-open-garden]')!.addEventListener('click', () => void openGarden(), { signal });
+	garden.querySelector('[data-close]')!.addEventListener('click', () => garden.close(), { signal });
+	garden.addEventListener('click', (e) => e.target === garden && garden.close(), { signal });
+	garden.querySelector('[data-garden-catchup]')!.addEventListener('click', () => void openArchive(), { signal });
 
 	statsBox.querySelector('[data-open-archive]')!.addEventListener('click', () => void openArchive(), { signal });
 	archive.querySelector('[data-close]')!.addEventListener('click', () => archive.close(), { signal });

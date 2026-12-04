@@ -58,6 +58,8 @@ export const ROSEDLE = {
 		distribution: 'Guess distribution',
 		next: 'Next Rosedle in',
 		tease: 'Tomorrow’s word is a mystery.',
+		// Shown in the stats after a loss, so the word doesn't vanish with the message. {word} is filled in.
+		lostWord: 'Today’s word was {word}.',
 		share: 'Share',
 		copied: 'Copied your results',
 		copyFailed: 'Couldn’t copy automatically. Here’s the text to copy.',
@@ -156,6 +158,25 @@ export const ROSEDLE = {
 		offline: 'Couldn’t load the family board right now. Your game still saves on this device.',
 		// {code} becomes the player's code.
 		signedOut: 'Signed out here. Your code {code} still works if you want back in.',
+	},
+
+	// Your word garden: every word you've played. Solved ones bloom; missed
+	// ones are the ones that got away.
+	garden: {
+		open: 'Your word garden',
+		heading: 'Your word garden',
+		intro: 'Every word you’ve played. The ones you solved are in bloom.',
+		bloom: 'In bloom 🌹',
+		away: 'The ones that got away 🎣',
+		// Marks a word played later through Past puzzles.
+		late: 'caught up',
+		// {word}, {n}, {b} and {avg} are filled in.
+		best: 'Your best: {word} in {n}',
+		trouble: 'Gave you the most trouble: {word}',
+		beat: 'You beat the family average on {b} of {n} words.',
+		familyToughest: 'The family’s toughest so far: {word}, average {avg}',
+		empty: 'Your garden fills in as you play. Come back after today’s word.',
+		catchUp: 'Missed a day? Play it in Past puzzles.',
 	},
 
 	// Catching up on a day you missed. It never counts toward stats, streaks
