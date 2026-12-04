@@ -29,6 +29,7 @@ export const ROSEDLE = {
 			{ word: 'petal', index: 4, mark: 'absent' as Mark, text: 'L is not in the word at all.' },
 		],
 		tap: 'Tap any box in your row to choose where the next letter goes. Press and hold delete to clear a row fast.',
+		missed: 'Missed a day? Open your stats and tap Play a day you missed. It’s just for fun and won’t change your streak.',
 		outro: 'A new Rosedle comes out every day at midnight.',
 	},
 
@@ -155,6 +156,25 @@ export const ROSEDLE = {
 		offline: 'Couldn’t load the family board right now. Your game still saves on this device.',
 		// {code} becomes the player's code.
 		signedOut: 'Signed out here. Your code {code} still works if you want back in.',
+	},
+
+	// Catching up on a day you missed. It never counts toward stats, streaks
+	// or the family board.
+	practice: {
+		open: 'Play a day you missed',
+		heading: 'Past puzzles',
+		intro: 'Play any day you missed, just for fun. It won’t change your stats, your streak or the family board.',
+		// {n} is the puzzle number.
+		item: 'No. {n}',
+		// {result} is like 4/6 or X/6.
+		played: 'Played, {result}',
+		practiced: 'Caught up, {result}',
+		started: 'Started',
+		// {n} and {date} are filled in.
+		banner: 'Catching up on No. {n} from {date}. Just for fun.',
+		done: 'Caught up on No. {n} from {date}.',
+		back: 'Back to today',
+		empty: 'No past puzzles yet. Come back tomorrow.',
 	},
 
 	noscript: 'Rosedle needs JavaScript to run. Turn it on and reload the page to play.',
