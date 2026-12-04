@@ -8,7 +8,7 @@ import wordList from '../data/rosedle-words.txt?raw';
 import { ANSWER, LAUNCH_DATE, ROSEDLE, type Mark } from '../data/rosedle';
 import { DAILY_ANSWERS } from '../data/rosedle-answers';
 import { onPage, reducedMotion } from './page';
-import { FamilyBoard } from './rosedle-board';
+import { dateOf, FamilyBoard } from './rosedle-board';
 import { cleanCode, sync, syncOn, type Remote } from './rosedle-sync';
 
 const LENGTH = 5;
@@ -37,6 +37,8 @@ const GAME_KEY = 'rosedle-game-2';
 const STATS_KEY = 'rosedle-stats-2';
 // This device's place on the family board: the player's code and name.
 const SYNC_KEY = 'rosedle-sync-2';
+// Catch-up games for past days, by puzzle number. Kept on this device only.
+const PRACTICE_KEY = 'rosedle-practice-2';
 
 type Status = 'playing' | 'won' | 'lost';
 interface Game { day: number; guesses: string[]; status: Status }
@@ -175,6 +177,11 @@ onPage((signal) => {
 	let cursor = 0;
 	let picked = false;
 	let busy = false;
+	// Today's puzzle number, and whether the board is showing a past day
+	// being caught up on. A catch-up game never touches stats, streaks,
+	// today's saved board or the family board.
+	let today = 0;
+	let practicing = false;
 	let toastTimer = 0;
 	let clockTimer = 0;
 	let dayTimer = 0;
@@ -256,16 +263,26 @@ onPage((signal) => {
 	}
 
 	function startDay() {
-		const day = dayNumber();
-		game = loadGame(day);
+		today = dayNumber();
+		practicing = false;
+		practiceEl.hidden = true;
+		numEl.hidden = false;
+		root!.toggleAttribute('data-practicing', false);
+		game = loadGame(today);
 		clearSlots();
 		busy = false;
-		numEl.textContent = `No. ${day}`;
+		numEl.textContent = `No. ${today}`;
 		paintBoard();
 		void pull();
 	}
 
 	function finish(fresh: boolean) {
+		if (practicing) {
+			const msg = game.status === 'won' ? R.messages.wins[game.guesses.length - 1] : R.messages.lose.replace('{word}', answerFor(game.day).toUpperCase());
+			toast(msg, game.status === 'won' ? 2200 : 5000);
+			showPractice();
+			return;
+		}
 		if (fresh) {
 			const s = loadStats();
 			if (s.lastPlayed !== game.day) {
@@ -381,8 +398,11 @@ onPage((signal) => {
 		clearSlots();
 		if (guess === answerFor(game.day)) game.status = 'won';
 		else if (game.guesses.length === TRIES) game.status = 'lost';
-		write(GAME_KEY, game);
-		push();
+		if (practicing) savePractice();
+		else {
+			write(GAME_KEY, game);
+			push();
+		}
 
 		busy = true;
 		paintCursor();
@@ -423,9 +443,13 @@ onPage((signal) => {
 		else if (/^[a-z]$/.test(key)) type(key);
 	}
 
+	// Today's board, even while a past day is on screen.
+	const todayGame = () => (practicing ? loadGame(today) : game);
+
 	function renderStats() {
 		const s = loadStats();
-		const streak = s.lastWin >= game.day - 1 ? s.streak : 0;
+		const g = todayGame();
+		const streak = s.lastWin >= today - 1 ? s.streak : 0;
 		const set = (k: string, v: number) => (statsBox.querySelector(`[data-stat="${k}"]`)!.textContent = String(v));
 		set('played', s.played);
 		set('winPct', s.played ? Math.round((s.wins / s.played) * 100) : 0);
@@ -437,11 +461,11 @@ onPage((signal) => {
 			const bar = li.querySelector<HTMLElement>('.rd-dist-bar')!;
 			bar.style.setProperty('--w', String(s.dist[i] / top));
 			bar.querySelector('span')!.textContent = String(s.dist[i]);
-			li.toggleAttribute('data-today', game.status === 'won' && game.guesses.length === i + 1);
+			li.toggleAttribute('data-today', g.status === 'won' && g.guesses.length === i + 1);
 		});
 
 		const doneBox = statsBox.querySelector<HTMLElement>('[data-done]')!;
-		doneBox.hidden = game.status === 'playing';
+		doneBox.hidden = g.status === 'playing';
 	}
 
 	function tickClock() {
@@ -475,9 +499,10 @@ onPage((signal) => {
 	}
 
 	function shareText() {
-		const result = game.status === 'won' ? game.guesses.length : 'X';
-		const grid = game.guesses.map((g) => mark(g).map((m) => R.share.emoji[m]).join('')).join('\n');
-		return `${R.name} No. ${game.day} ${result}/${TRIES}\n\n${grid}\n${R.share.url}`;
+		const g = todayGame();
+		const result = g.status === 'won' ? g.guesses.length : 'X';
+		const grid = g.guesses.map((x) => score(x, answerFor(g.day)).map((m) => R.share.emoji[m]).join('')).join('\n');
+		return `${R.name} No. ${g.day} ${result}/${TRIES}\n\n${grid}\n${R.share.url}`;
 	}
 
 	async function share() {
@@ -605,7 +630,7 @@ onPage((signal) => {
 	// A page left open past midnight moves on to the new puzzle: checked
 	// every minute, when the tab comes back into view, and on the next key press.
 	function rolledOver() {
-		if (busy || dayNumber() === game.day) return false;
+		if (busy || dayNumber() === today) return false;
 		newDay();
 		return true;
 	}
@@ -618,7 +643,7 @@ onPage((signal) => {
 
 	// Sends this device's stats and board up, a moment after the last change.
 	function push() {
-		if (!me) return;
+		if (!me || practicing) return;
 		const code = me.code;
 		clearTimeout(pushTimer);
 		pushTimer = window.setTimeout(() => void sync.save(code, loadStats(), game).catch(() => {}), 400);
@@ -627,7 +652,7 @@ onPage((signal) => {
 	// Brings in what this player did on their other devices, and sends up
 	// anything this device has that the copy online doesn't.
 	async function pull() {
-		if (!me) return;
+		if (!me || practicing) return;
 		const mine = me;
 		let remote: Remote | null;
 		try {
@@ -699,7 +724,7 @@ onPage((signal) => {
 
 	// The family board's views and player cards (rosedle-board.ts).
 	const familyBoard = familyEl
-		? new FamilyBoard({ el: familyEl.querySelector<HTMLElement>('[data-family-board]')!, signal, today: () => game.day, me: () => me, wordFor: answerFor })
+		? new FamilyBoard({ el: familyEl.querySelector<HTMLElement>('[data-family-board]')!, signal, today: () => today, me: () => me, wordFor: answerFor })
 		: null;
 
 	// Fetches the players and the daily history together. The history only
@@ -821,6 +846,113 @@ onPage((signal) => {
 		);
 		renderFamily();
 	}
+
+	// Catching up on past days.
+	const practiceEl = root.querySelector<HTMLElement>('[data-practice]')!;
+	const archive = document.getElementById('rd-archive') as HTMLDialogElement;
+	const shortDay = (day: number) => dateOf(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+	const readPractice = () => read<Record<string, unknown>>(PRACTICE_KEY) ?? {};
+	const resultText = (g: Game) => `${g.status === 'won' ? g.guesses.length : 'X'}/${TRIES}`;
+
+	function savePractice() {
+		const all = readPractice();
+		all[String(game.day)] = game.guesses;
+		write(PRACTICE_KEY, all);
+	}
+
+	function showPractice() {
+		const P = R.practice;
+		const vals = { n: game.day, date: shortDay(game.day) };
+		practiceEl.querySelector('[data-practice-text]')!.textContent = (game.status === 'playing' ? P.banner : P.done).replace(/\{(\w+)\}/g, (m, k: string) => String((vals as Record<string, unknown>)[k] ?? m));
+		practiceEl.hidden = false;
+		numEl.hidden = true;
+		root!.toggleAttribute('data-practicing', true);
+	}
+
+	function startPractice(day: number) {
+		if (day < 1 || day >= today) return;
+		for (const d of [archive, statsBox, help]) if (d.open) d.close();
+		toastEl.classList.remove('on');
+		practicing = true;
+		const saved = checkGame(readPractice()[String(day)] !== undefined ? { day, guesses: readPractice()[String(day)] } : null, day);
+		game = saved ?? { day, guesses: [], status: 'playing' };
+		clearSlots();
+		busy = false;
+		numEl.textContent = `No. ${day}`;
+		paintBoard();
+		showPractice();
+		board.focus({ preventScroll: true });
+	}
+
+	// The list of past days, newest first, with no words. Days already played
+	// are marked: caught up on this device, or played on the day if the
+	// family board's history shows it.
+	async function openArchive() {
+		const P = R.practice;
+		const list = archive.querySelector('[data-archive]')!;
+		const practiced = readPractice();
+		const draw = (played: Map<number, string>) => {
+			const items: HTMLElement[] = [];
+			for (let d = today - 1; d >= 1; d--) {
+				const g = checkGame(practiced[String(d)] !== undefined ? { day: d, guesses: practiced[String(d)] } : null, d);
+				let status = '';
+				if (played.has(d)) status = P.played.replace('{result}', played.get(d)!);
+				else if (g && g.status !== 'playing') status = P.practiced.replace('{result}', resultText(g));
+				else if (g && g.guesses.length) status = P.started;
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'rd-archive-day';
+				btn.dataset.practiceDay = String(d);
+				if (status) btn.dataset.done = '';
+				const num = document.createElement('span');
+				num.className = 'rd-archive-num';
+				num.textContent = P.item.replace('{n}', String(d));
+				const date = document.createElement('span');
+				date.textContent = shortDay(d);
+				const st = document.createElement('span');
+				st.className = 'rd-archive-status';
+				st.textContent = status;
+				btn.append(num, date, st);
+				const li = document.createElement('li');
+				li.append(btn);
+				items.push(li);
+			}
+			if (!items.length) {
+				const li = document.createElement('li');
+				li.className = 'caption';
+				li.textContent = P.empty;
+				items.push(li);
+			}
+			list.replaceChildren(...items);
+		};
+		draw(new Map());
+		for (const d of [statsBox, help]) if (d.open) d.close();
+		if (!archive.open) archive.showModal();
+		// Days played for real, from the family board's history.
+		const mine = me;
+		if (mine?.pid) {
+			try {
+				const rows = await sync.history(1);
+				if (signal.aborted || !archive.open) return;
+				const played = new Map(rows.filter((r) => r.pid === mine.pid).map((r) => [r.day, `${r.won ? r.guesses : 'X'}/${TRIES}`] as const));
+				draw(played);
+			} catch {
+				// Without the history, only catch-up games are marked.
+			}
+		}
+	}
+
+	statsBox.querySelector('[data-open-archive]')!.addEventListener('click', () => void openArchive(), { signal });
+	archive.querySelector('[data-close]')!.addEventListener('click', () => archive.close(), { signal });
+	archive.addEventListener('click', (e) => {
+		if (e.target === archive) return archive.close();
+		const btn = (e.target as Element).closest<HTMLElement>('[data-practice-day]');
+		if (btn) startPractice(Number(btn.dataset.practiceDay));
+	}, { signal });
+	practiceEl.querySelector('[data-practice-back]')!.addEventListener('click', () => {
+		startDay();
+		if (game.status !== 'playing') toastEl.classList.remove('on');
+	}, { signal });
 
 	startDay();
 	if (game.status !== 'playing') finish(false);
