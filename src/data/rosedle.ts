@@ -198,5 +198,16 @@ export const ROSEDLE = {
 		empty: 'No past puzzles yet. Come back tomorrow.',
 	},
 
+	// The home-screen app.
+	app: {
+		installHeading: 'Make it an app',
+		iphone: 'On iPhone, open this page in Safari, tap the Share button, then Add to Home Screen.',
+		android: 'On Android, tap the three dots in Chrome, then Add to Home screen or Install app.',
+		note: 'On iPhone the app keeps its own saves, so if you’re on the family board, enter your code in the app to bring your streak along.',
+		welcome: 'Playing in the app for the first time? Bring your streak along with your family board code.',
+		useCode: 'Use my code',
+		notNow: 'Not now',
+	},
+
 	noscript: 'Rosedle needs JavaScript to run. Turn it on and reload the page to play.',
 };

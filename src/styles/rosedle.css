@@ -64,6 +64,14 @@
 .rd-archive-status { font-size: 14px; color: var(--muted); }
 .rd-archive-day[data-done] .rd-archive-num { color: var(--muted); }
 
+/* The home-screen app: install steps in How to play (hidden inside the app),
+   a first-launch welcome, and room for the phone's home bar. */
+.rd-install { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rd-install[hidden] { display: none; }
+@media (display-mode: standalone) { .rd-install { display: none; } }
+.rd-welcome { border-color: var(--rd-correct); background: var(--raspberry-50); }
+.rd { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+
 /* The word garden: solved words in bloom, missed ones that got away */
 .rd-stat-links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .rd-lost-word { margin-top: 6px; font-weight: 700; color: var(--brand); }

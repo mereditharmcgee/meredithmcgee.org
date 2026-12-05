@@ -20,7 +20,14 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 <!doctype html>
 <html lang="en">
 	<head>
-		<BaseHead title={`${R.name} | ${SITE_TITLE}`} description={R.description} />
+		<BaseHead title={`${R.name} | ${SITE_TITLE}`} description={R.description} appleIcon="/rosedle/apple-touch-icon.png" coverViewport />
+		<!-- The home-screen app: its manifest and the tags phones read when it's added. -->
+		<link rel="manifest" href="/rosedle/manifest.webmanifest" />
+		<meta name="theme-color" content="#fcf9f8" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Rosedle" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 	</head>
 	<body class="rd-page">
 		<header class="wrap rd-top">
@@ -38,6 +45,11 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
 		<main id="main" class="rd" data-rosedle>
 			<p class="rd-num" data-num></p>
+			<div class="rd-practice rd-welcome" data-app-welcome hidden>
+				<p>{R.app.welcome}</p>
+				<button class="rd-linkbtn" type="button" data-app-code>{R.app.useCode}</button>
+				<button class="rd-linkbtn" type="button" data-app-dismiss>{R.app.notNow}</button>
+			</div>
 			<div class="rd-practice" data-practice hidden>
 				<p data-practice-text role="status"></p>
 				<button class="rd-linkbtn" type="button" data-practice-back>{R.practice.back}</button>
@@ -93,6 +105,12 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 			</ul>
 			<p>{R.help.tap}</p>
 			<p>{R.help.missed}</p>
+			<section class="rd-install" data-install>
+				<h3 class="label">{R.app.installHeading}</h3>
+				<p>{R.app.iphone}</p>
+				<p>{R.app.android}</p>
+				<p class="caption">{R.app.note}</p>
+			</section>
 			<p class="caption">{R.help.outro}</p>
 		</dialog>
 
