@@ -8,7 +8,8 @@ import { defineConfig } from 'astro/config';
 export default defineConfig({
 	site: 'https://meredithmcgee.org',
 	// The Observatory page keeps working but is not linked or listed anywhere.
-	integrations: [mdx(), sitemap({ filter: (page) => !page.includes('/observatory') })],
+	// Side Quests (/play) is only for people it is sent to, so it is left out too.
+	integrations: [mdx(), sitemap({ filter: (page) => !page.includes('/observatory') && !page.includes('/play/') })],
 	redirects: {
 		'/portfolio': '/work',
 		'/resume': '/Meredith-McGee-CV.pdf',
