@@ -1,0 +1,16 @@
+{
+	"name": "Rosedle",
+	"short_name": "Rosedle",
+	"description": "The family word game. A new five-letter word every day.",
+	"id": "/rosedle/",
+	"start_url": "/rosedle/",
+	"scope": "/rosedle/",
+	"display": "standalone",
+	"background_color": "#fcf9f8",
+	"theme_color": "#fcf9f8",
+	"icons": [
+		{ "src": "/rosedle/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "/rosedle/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "/rosedle/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

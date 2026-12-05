@@ -42,6 +42,15 @@ const PRACTICE_KEY = 'rosedle-practice-2';
 // Every finished day's result on this device, by puzzle number: guesses and
 // whether it was won. It feeds the word garden.
 const LOG_KEY = 'rosedle-log-2';
+// Set once the home-screen app's first-launch welcome has been answered.
+const APP_KEY = 'rosedle-app-2';
+
+// The home-screen app's offline helper (public/rosedle/sw.js). Registering it
+// is harmless in a normal browser tab, and a failure changes nothing.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/rosedle/sw.js', { scope: '/rosedle/' }).catch(() => {});
+
+// Whether the page is running as the home-screen app.
+const inApp = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 type Status = 'playing' | 'won' | 'lost';
 interface Game { day: number; guesses: string[]; status: Status }
@@ -1090,6 +1099,29 @@ onPage((signal) => {
 		startDay();
 		if (game.status !== 'playing') toastEl.classList.remove('on');
 	}, { signal });
+
+	// The home-screen app. On iPhone it starts with its own empty saves, so the
+	// first time it opens with nothing saved, offer to bring a streak along
+	// with a family board code. The install steps in How to play are hidden
+	// once it's running as the app.
+	const welcome = root.querySelector<HTMLElement>('[data-app-welcome]')!;
+	help.querySelector<HTMLElement>('[data-install]')!.hidden = inApp();
+	if (inApp() && familyEl && !me && !read(APP_KEY) && !read(GAME_KEY) && !read(STATS_KEY)) welcome.hidden = false;
+	const answerWelcome = () => {
+		write(APP_KEY, true);
+		welcome.hidden = true;
+	};
+	welcome.querySelector('[data-app-dismiss]')!.addEventListener('click', answerWelcome, { signal });
+	welcome.querySelector('[data-app-code]')!.addEventListener(
+		'click',
+		() => {
+			answerWelcome();
+			openStats();
+			showTab('family');
+			familyEl?.querySelector<HTMLInputElement>('#rd-code')?.focus();
+		},
+		{ signal },
+	);
 
 	startDay();
 	if (game.status !== 'playing') finish(false);

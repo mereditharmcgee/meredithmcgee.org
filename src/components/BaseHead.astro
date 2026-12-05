@@ -8,19 +8,23 @@ interface Props {
 	title: string;
 	description: string;
 	image?: string;
+	// The icon iPhone uses when someone adds this page to the home screen.
+	appleIcon?: string;
+	// Lets a page run under the phone's home bar and pad itself clear of it.
+	coverViewport?: boolean;
 }
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
-const { title, description, image = '/og-image.png' } = Astro.props;
+const { title, description, image = '/og-image.png', appleIcon = '/apple-touch-icon.png', coverViewport = false } = Astro.props;
 ---
 
 <!-- Global Metadata -->
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content={coverViewport ? 'width=device-width,initial-scale=1,viewport-fit=cover' : 'width=device-width,initial-scale=1'} />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="apple-touch-icon" href={appleIcon} />
 <link rel="sitemap" href="/sitemap-index.xml" />
 
 <!-- Fonts. Fraunces is self-hosted. Recia comes from Fontshare because its
