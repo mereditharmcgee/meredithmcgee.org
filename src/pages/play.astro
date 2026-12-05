@@ -1,0 +1,66 @@
+---
+// Side Quests, the page at /play for the games and quizzes. The wording and
+// the list of projects are in src/data/play.ts. Like Rosedle, it is not in
+// the site menu. It is kept out of search results and the sitemap too, so
+// it is only there for people Meredith sends it to.
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { SITE_TITLE } from '../consts';
+import { PLAY, QUESTS } from '../data/play';
+import '../styles/pages.css';
+import '../styles/play.css';
+
+// Rosedle's picture: three guesses, the last one solved. p is the tan
+// wrong-spot tile, c the raspberry right-spot tile, and a dash a miss.
+const BOARD = ['-p--c', 'c-p-c', 'ccccc'];
+// The Full Stack's picture, back to front.
+const LAYERS = ['--blue-300', '--olive-300', '--tea-300', '--raspberry-300', '--blue-500', '--raspberry-700'];
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title={`${PLAY.name} | ${SITE_TITLE}`} description={PLAY.description} />
+		<meta name="robots" content="noindex" />
+	</head>
+	<body>
+		<Header />
+		<main id="main">
+			<header class="phero p-build">
+				<div class="wrap phero-in">
+					<div class="phero-text">
+						<p class="label">{PLAY.name}</p>
+						<h1 class="phero-h sm">{PLAY.headline}</h1>
+						<p class="lede">{PLAY.lede}</p>
+					</div>
+				</div>
+			</header>
+
+			<section class="wrap sec">
+				<div class="cards">
+					{QUESTS.map((q) => (
+						<article class="card quest">
+							<a class="quest-art" href={q.href} tabindex="-1" aria-hidden="true">
+								{q.art === 'rosedle' ? (
+									<span class="art-rosedle">
+										{BOARD.join('').split('').map((m) => <i data-m={m === '-' ? undefined : m}></i>)}
+									</span>
+								) : (
+									<span class="art-stack">
+										{LAYERS.map((c, i) => <i style={`--c: var(${c}); --n: ${LAYERS.length - 1 - i}`}></i>)}
+									</span>
+								)}
+							</a>
+							<p class="label">{q.label}</p>
+							<h2 class="h3"><a href={q.href}>{q.title}</a></h2>
+							<p class="card-text">{q.blurb}</p>
+							<a class="go" href={q.href}>{q.action} <span aria-hidden="true">→</span></a>
+						</article>
+					))}
+				</div>
+			</section>
+		</main>
+		<Footer />
+	</body>
+</html>

@@ -35,7 +35,7 @@ Tokens are defined once in the `:root` block of `src/styles/global.css`, copied 
 
 ### Structure
 
-- `src/pages/` - Page routes: index, about, work, work/[slug] (case studies), work/archive, how-i-work, writing, contact, work-with-me, work-with-me/[slug] (the three packages), observatory (unlisted)
+- `src/pages/` - Page routes: index, about, work, work/[slug] (case studies), work/archive, how-i-work, writing, contact, work-with-me, work-with-me/[slug] (the three packages), observatory (unlisted), play (Side Quests, the unlisted page of games and quizzes; its wording and list are in `src/data/play.ts`, and each card's title and blurb come from the project's own data)
 - `src/components/` - Header, Footer and Wordmark; Scene (the shared pinned scroll engine) and LogicModel; ConsultForm and PackageBlocks; `study/` (the report block pieces); EmberClick (About only); WorkCard (archive only)
 - `src/data/` - All wording and facts: home, approach, logicModel, study, work, projects, writing, packages (every price on the site), packageScenes, consultForm
 - `src/lib/` - Build-time feeds: `groundLevel.ts` (Ground Level posts), `parabola.ts` (Parabola Papers pieces), `covers.ts` (which post covers show). Each falls back to a saved copy in `src/data/*-cache.json`

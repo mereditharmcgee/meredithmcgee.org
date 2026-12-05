@@ -1,0 +1,23 @@
+/* Side Quests, the page at /play. The cards are the site's own .card; this
+   sheet only adds the picture at the top of each one. The pictures are drawn
+   here so they need no image files: Rosedle is a finished board with no
+   letters on it, so it never gives a word away, and The Full Stack is six
+   cards stacked into one. */
+.quest-art { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: var(--radius-sm); background: var(--linen); margin-bottom: 6px; overflow: hidden; }
+.quest .h3 a { color: inherit; text-decoration: none; }
+.quest .h3 a:hover { color: var(--brand); text-decoration: underline; text-decoration-thickness: .06em; }
+
+/* Rosedle: three guesses, the last one solved */
+.art-rosedle { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: min(60%, 230px); }
+.art-rosedle i { aspect-ratio: 1; border-radius: 4px; background: var(--line); }
+.art-rosedle i[data-m='p'] { background: var(--tea-500); }
+.art-rosedle i[data-m='c'] { background: var(--raspberry-700); }
+
+/* The Full Stack: six layers, one card */
+.art-stack { position: relative; width: min(46%, 180px); aspect-ratio: 4 / 3; translate: -20px 20px; }
+.art-stack i { position: absolute; inset: 0; border-radius: var(--radius-sm); background: var(--c); transform: translate(calc(var(--n) * 8px), calc(var(--n) * -8px)); }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.art-stack i { transition: transform .3s ease; }
+	.quest:hover .art-stack i { transform: translate(calc(var(--n) * 11px), calc(var(--n) * -11px)); }
+}
