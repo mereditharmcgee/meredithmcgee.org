@@ -8,7 +8,7 @@
 // someone who joined the family board in Rosedle is already signed in here,
 // but it never writes any of Rosedle's keys. Signing out here only marks that
 // code as signed out on Side Quests.
-import { clean, tidy, type Look } from './avatar';
+import { choicesOf, clean, tidy, type Look } from './avatar';
 import { cleanCode, rpc, RpcError, sync, type BoardRow, type HistoryRow, type Remote } from './rosedle-sync';
 
 const KEY = 'sq-profile-1';
@@ -74,8 +74,48 @@ export function readMe(): Me | null {
 }
 
 export function saveMe(me: Me) {
-	write({ code: me.code, name: me.name, pid: me.pid, look: tidy(me.look), unsent: me.unsent || undefined });
+	write({ code: me.code, name: me.name, pid: me.pid, look: tidy(me.look), face: faceOf(me.look), unsent: me.unsent || undefined });
 }
+
+// The face of a look in The Full Stack's terms (skin, hair, hair color,
+// headscarf, glasses, beard: the same lists in the same order), saved beside
+// the look so The Full Stack can offer it without knowing about neighbors.
+// A part a neighbor has that isn't one of the choices is left out.
+function faceOf(look: Look) {
+	const c = choicesOf(clean(look));
+	const face: Record<string, number | string> = {};
+	if (c.skin >= 0) face.skin = c.skin;
+	if (c.hs) face.hs = c.hs;
+	if (c.hs === 'hijab' ? c.scarf >= 0 : c.color >= 0) face[c.hs === 'hijab' ? 'scarf' : 'color'] = c.hs === 'hijab' ? c.scarf : c.color;
+	face.glasses = c.glasses;
+	if (c.beard === 'none' || c.beard === 'full') face.beard = c.beard;
+	return face;
+}
+
+// The Full Stack's copy of a finished card on this phone (fullstack-card-1,
+// written by the quiz): the card's facts, exactly what a share link holds,
+// and its person's face. Never the answers. The card is checked by
+// src/scripts/fullstack-card.ts before anything uses it.
+export function fullStackCopy(): { card: unknown; face: Look } | null {
+	const saved = read('fullstack-card-1');
+	if (!saved || saved.v !== 1) return null;
+	const f = saved.face && typeof saved.face === 'object' ? (saved.face as Record<string, unknown>) : {};
+	const face: Look = clean({ skin: f.skin, hs: f.hs, color: f.color, scarf: f.scarf, glasses: f.glasses, beard: f.beard });
+	return { card: saved.card, face };
+}
+
+// Whether The Full Stack was taken on this phone, from its save existing.
+// The save holds answers, so it is never opened here.
+export function hasFullStack() {
+	try {
+		return localStorage.getItem('fullstack.v2') !== null;
+	} catch {
+		return false;
+	}
+}
+
+export const shareCard = (code: string, card: object) => rpc<boolean>('sq_share_card', { p_code: code, p_card: card });
+export const hideCard = (code: string) => rpc<boolean>('sq_hide_card', { p_code: code });
 
 export function signOut(code: string) {
 	write({ out: code });

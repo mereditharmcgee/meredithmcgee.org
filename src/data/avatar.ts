@@ -197,6 +197,11 @@ export const MAKER = {
 	},
 	startIntro: 'Pick someone from Upstream and make them yours. They stay just as they are. You get a copy to change.',
 	scratch: 'Start from scratch',
+	// Shown when this phone has a finished Full Stack. Skin, hair and face come over.
+	fromFullStack: 'Start from my Full Stack look',
+	// Shown when this phone has The Full Stack but hasn't opened it since profiles came in.
+	fullStackNudge: 'Took The Full Stack on this phone? Open it once and your look can come here too.',
+	fullStackNudgeLink: 'Open The Full Stack',
 	scarfNote: 'With the headscarf there are no hats, earrings or beards.',
 	keepNote: 'Your neighbor’s own outfit stays until you pick new clothes.',
 	undo: 'Undo',
