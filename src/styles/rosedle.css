@@ -279,3 +279,19 @@
 	.rd-tile.pop, .rd-tile.flip, .rd-tile.hop, .rd-row.shake { animation: none; }
 	.rd-toast { transition: none; }
 }
+
+/* Side Quests people on the family board (src/scripts/avatar.ts, drawn by
+   the Upstream builder): a head beside each name, and everyone standing on
+   their podium step. */
+.rd-head { width: 30px; height: 30px; margin-right: 8px; vertical-align: middle; }
+.rd-table tbody th .rd-head { margin-block: -6px; }
+.rd-card-name .rd-head { width: 40px; height: 40px; margin-right: 10px; }
+.rd-podium-people { display: flex; justify-content: center; align-items: flex-end; height: 104px; margin-bottom: -6px; }
+.rd-podium-people .sq-person { height: 100%; aspect-ratio: 236 / 424; }
+.rd-podium-people[data-n='2'] .sq-person { height: 88%; margin-inline: -8px; }
+.rd-podium-people[data-n='3'] .sq-person { height: 76%; margin-inline: -12px; }
+.rd-podium li[data-place='1'] .rd-podium-people { height: 116px; }
+.rd-rec { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.rd-rec-heads { display: inline-flex; }
+.rd-rec-heads .rd-head { width: 26px; height: 26px; margin-right: -4px; }
+.rd-profile-link { align-self: flex-start; }

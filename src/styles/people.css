@@ -1,0 +1,12 @@
+/* People drawn by the Upstream builder (src/scripts/avatar.ts), wherever
+   they appear: Side Quests and Rosedle's family board. A person slot shows an
+   initial in a circle until the builder has drawn them, and keeps it if the
+   builder can't load. The drawing's own colors come from the builder. */
+.sq-person { display: inline-grid; place-items: center; flex: none; position: relative; line-height: 1; }
+.sq-person svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+.sq-person:not([data-painted])::before { content: attr(data-initial); display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-width: 100%; max-height: 100%; border-radius: 50%; background: var(--linen); color: var(--muted); font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: .9em; }
+.sq-person.sq-full:not([data-painted])::before { width: 60%; font-size: 2em; }
+
+/* Heads in a ring: the size is set by whoever uses them. */
+.sq-head-ring { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--blue-100); box-shadow: 0 0 0 2px var(--line); }
+.sq-head-ring svg { width: 100%; height: 100%; }
