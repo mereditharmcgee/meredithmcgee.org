@@ -73,5 +73,19 @@ export const PROFILE = {
 	// {code} is the code.
 	signedOut: 'Signed out here. Your code {code} still works if you want back in.',
 	lookSaved: 'Your person is saved.',
+
+	// The Full Stack card on a profile. A card there is the same card a share
+	// link shows; the answers behind it stay on the phone.
+	cardHeading: 'Full Stack card',
+	cardSwitch: 'Show my Full Stack card',
+	cardSame: 'It’s the same card a share link shows. Your answers stay on this phone.',
+	cardOn: 'Your card is on your profile.',
+	cardOff: 'Your card is off your profile.',
+	cardFailed: 'Couldn’t reach the family board just now. Try again in a bit.',
+	cardNudge: 'Took The Full Stack on this phone? Open it once to bring your card here.',
+	cardNudgeLink: 'Open The Full Stack',
+	seeCard: 'See the whole card',
+	// On the home page's Full Stack card. {title} is like "The Driven Builder".
+	fullStackYours: 'Your card: {title}',
 	lookFailed: 'Couldn’t save your person right now. It’s kept on this phone, and it’ll try again next time.',
 };

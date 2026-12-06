@@ -8,12 +8,13 @@
 //   src/data/fullstack.json       every question, answer key and line of wording
 //   src/fullstack/upstream-lib*.js  Meredith's character drawing library from the
 //                                 Upstream channel, byte for byte. Never edit it here
-//   src/consts.ts                 FULLSTACK_SYNC_URL and FULLSTACK_SYNC_KEY
+//   src/consts.ts                 FULLSTACK_SYNC_URL and FULLSTACK_SYNC_KEY, and ROSEDLE_SYNC_URL
+//                                 and ROSEDLE_SYNC_KEY for Side Quests profiles (the card switch)
 //   scripts/fullstack-supabase.sql  the database setup
 //
 // To change wording, edit fullstack.json. The page reads it fresh on every build.
 import type { APIRoute } from 'astro';
-import { FULLSTACK_SYNC_KEY, FULLSTACK_SYNC_URL } from '../../consts';
+import { FULLSTACK_SYNC_KEY, FULLSTACK_SYNC_URL, ROSEDLE_SYNC_KEY, ROSEDLE_SYNC_URL } from '../../consts';
 import rawData from '../../data/fullstack.json?raw';
 import template from '../../fullstack/template.html?raw';
 import lib1 from '../../fullstack/upstream-lib.js?raw';
@@ -57,6 +58,19 @@ function build(): string {
 		throw new Error('FULLSTACK_SYNC_KEY is a secret key. Only the publishable key belongs here');
 	}
 
+	// Side Quests profiles live in the Rosedle project (src/scripts/rosedle-sync.ts). A test build can
+	// point them at a stand-in through the same two variables Rosedle uses.
+	const env = import.meta.env as Record<string, string | undefined>;
+	const sqUrl = (env.PUBLIC_ROSEDLE_SYNC_URL || ROSEDLE_SYNC_URL).trim().replace(/\/+$/, '');
+	const sqKey = (env.PUBLIC_ROSEDLE_SYNC_KEY || ROSEDLE_SYNC_KEY).trim();
+	const sqOn = sqUrl !== '' && sqKey !== '';
+	if (sqOn && !/^https?:\/\/[a-z0-9.:-]+$/.test(sqUrl)) {
+		throw new Error('ROSEDLE_SYNC_URL should look like https://abcdefgh.supabase.co');
+	}
+	if (sqOn && (!/^[A-Za-z0-9._-]+$/.test(sqKey) || /^sb_secret_/.test(sqKey))) {
+		throw new Error('ROSEDLE_SYNC_KEY should be the publishable key');
+	}
+
 	for (const lib of [lib1, lib2]) {
 		const low = lib.toLowerCase();
 		if (low.includes('</script') || low.includes('<!--')) {
@@ -90,6 +104,8 @@ function build(): string {
 	html = place(html, 'url(data:font/woff2;base64,/*FONT*/)', 'url(/fonts/Fraunces-Variable.woff2)');
 	html = place(html, '/*SYNC_URL*/', syncOn ? url : '');
 	html = place(html, '/*SYNC_KEY*/', syncOn ? key : '');
+	html = place(html, '/*SQ_URL*/', sqOn ? sqUrl : '');
+	html = place(html, '/*SQ_KEY*/', sqOn ? sqKey : '');
 	html = place(html, '/*DATA*/', safeData);
 	html = place(html, '/*LIB1*/', lib1);
 	html = place(html, '/*LIB2*/', lib2);

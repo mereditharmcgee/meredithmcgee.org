@@ -1213,5 +1213,17 @@
   "from_noname": "Someone sent you their stack.",
   "take": "Take it yourself",
   "mine": "Back to mine"
+ },
+ "PROFILE": {
+  "_note": "Side Quests profiles. Placeholder wording for Meredith to rewrite.",
+  "cardSwitch": "Show this card on my Side Quests profile",
+  "cardSame": "It's the same card a share link shows. Your answers stay on this phone.",
+  "cardOn": "Your card is on your profile.",
+  "cardOff": "Your card is off your profile.",
+  "cardFailed": "Couldn't reach Side Quests just now. Try again in a bit.",
+  "useLookAsk": "Use your Side Quests look?",
+  "useLookNote": "Your skin, hair and face come over. Your clothes stay with your work type.",
+  "useLook": "Use my look",
+  "notThisTime": "Not this time"
  }
 }

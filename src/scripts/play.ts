@@ -24,6 +24,7 @@ import { PROFILE as P } from '../data/profile';
 import { LAUNCH_DATE, ROSEDLE } from '../data/rosedle';
 import { STARTERS } from '../upstream/starters';
 import { choicesOf, clean, describe, isDeep, loadBuilder, paintPeople, personSlot, personSVG, setSlotLook, tidy, type Crop, type Look, type Row } from './avatar';
+import { readCard, type CardView, type FullStackWords } from './fullstack-card';
 import { onPage } from './page';
 import * as profile from './profile';
 import type { Me, PublicProfile } from './profile';
@@ -66,6 +67,16 @@ onPage((signal) => {
 	const views = [...root.querySelectorAll<HTMLElement>('[data-sq-view]')];
 
 	let me: Me | null = profile.readMe();
+	// The Full Stack's words for cards (put on the page by play.astro), and
+	// this phone's copy of a finished Full Stack card, if there is one.
+	let FS: FullStackWords | null = null;
+	try {
+		FS = JSON.parse(document.getElementById('sq-fullstack-words')?.textContent || 'null');
+	} catch {
+		FS = null;
+	}
+	const fullStack = profile.fullStackCopy();
+	const myCard: CardView | null = fullStack && FS ? readCard(fullStack.card, FS) : null;
 	let remote: Remote | null = null;
 	let on: profile.Availability | null = null;
 	let boardData: { players: BoardRow[]; history: HistoryRow[] | null } | null = null;
@@ -152,6 +163,7 @@ onPage((signal) => {
 		$('[data-sq-make]').hidden = signedIn || on !== 'on';
 		const action = $('[data-quest="rosedle"] [data-quest-action]');
 		action.textContent = QUEST_ROSEDLE;
+		$('[data-quest="stack"] [data-quest-action]').textContent = signedIn && myCard ? fill(P.fullStackYours, { title: myCard.title }) : QUEST_STACK;
 		if (!signedIn || !me) {
 			$('[data-sq-today]').hidden = true;
 			paintPeople(root);
@@ -171,6 +183,7 @@ onPage((signal) => {
 		paintPeople(root);
 	}
 	const QUEST_ROSEDLE = $('[data-quest="rosedle"] [data-quest-action]').textContent ?? '';
+	const QUEST_STACK = $('[data-quest="stack"] [data-quest-action]').textContent ?? '';
 
 	// Who in the family has played today's Rosedle. Never a word or a pattern.
 	function renderToday() {
@@ -324,8 +337,15 @@ onPage((signal) => {
 				parts.push(
 					h('p', { class: 'caption' }, MAKER.startIntro),
 					h('div', { class: 'sq-tiles sq-starts' }, ...STARTS.map((s) => tile('base', s.id, s.name, { crop: 'bust', look: { base: s.id }, on: look.base === s.id && Object.keys(tidy(look)).length <= 2 }))),
-					h('button', { type: 'button', class: 'btn sq-scratch', 'data-row': 'base', 'data-value': '' }, MAKER.scratch),
+					h(
+						'div',
+						{ class: 'sq-starts-more' },
+						fullStack && Object.keys(fullStack.face).length ? h('button', { type: 'button', class: 'btn', 'data-row': 'fullstack', 'data-value': '' }, MAKER.fromFullStack) : null,
+						h('button', { type: 'button', class: 'btn sq-scratch', 'data-row': 'base', 'data-value': '' }, MAKER.scratch),
+					),
 				);
+				// The Full Stack was taken here before profiles came in, and hasn't been opened since.
+				if (!fullStack && profile.hasFullStack()) parts.push(h('p', { class: 'caption' }, `${MAKER.fullStackNudge} `, h('a', { class: 'textlink', href: '/personality/' }, MAKER.fullStackNudgeLink)));
 			} else if (tab === 'skin') {
 				parts.push(group(H.skin, SKINS.map(([name], i) => tile('skin', i, name, { crop: 'head' }))));
 			} else if (tab === 'hair') {
@@ -366,11 +386,13 @@ onPage((signal) => {
 			(e) => {
 				const b = (e.target as Element).closest<HTMLButtonElement>('button[data-row]');
 				if (!b) return;
-				const row = b.dataset.row as Row | 'base';
+				const row = b.dataset.row as Row | 'base' | 'fullstack';
 				const v = b.dataset.value ?? '';
 				// Keep the same tile focused after the panel is drawn again.
 				const again = `button[data-row="${row}"][data-value="${CSS.escape(v)}"]`;
-				if (row === 'base') set(v ? { base: v } : {});
+				// The Full Stack's face (skin, hair and face), on the default clothes and pose.
+				if (row === 'fullstack') set(fullStack ? { ...fullStack.face } : {});
+				else if (row === 'base') set(v ? { base: v } : {});
 				else pick(row, /^\d+$/.test(v) && !['hs', 'beard', 'ex', 'layer', 'hat', 'ears', 'prop', 'pose'].includes(row) ? Number(v) : v);
 				panel.querySelector<HTMLElement>(again)?.focus({ preventScroll: true });
 			},
@@ -532,6 +554,7 @@ onPage((signal) => {
 	async function renderProfile(pid: string) {
 		profileFor = pid;
 		const own = me?.pid === pid;
+		$('[data-sq-card]').hidden = true;
 		msg('[data-sq-profile-msg]', P.loading);
 		if (own && me) {
 			const st = remote?.stats ?? {};
@@ -551,6 +574,7 @@ onPage((signal) => {
 			$('[data-sq-profile-name]').textContent = '';
 			$('[data-sq-profile-stats]').replaceChildren();
 			$('[data-sq-profile-badges]').hidden = true;
+			$('[data-sq-card]').hidden = true;
 			return;
 		}
 		msg('[data-sq-profile-msg]', '');
@@ -558,7 +582,74 @@ onPage((signal) => {
 		// if it hasn't been sent yet.
 		fillProfile(own && me?.unsent ? { ...p, look: me.look } : p, own);
 		renderBadges(pid);
+		renderCard(p, own);
 	}
+
+	// ---------- the Full Stack card on a profile ----------
+	// Anyone's profile shows their card if they turned it on. Your own has the
+	// switch when this phone has your finished card, or a nudge to open The
+	// Full Stack once if it was taken here before profiles came in.
+	let cardOn = false;
+	let cardBusy = false;
+	const cardSwitch = $<HTMLButtonElement>('[data-sq-card-switch]');
+	function showCard(view: CardView | null) {
+		const box = $('[data-sq-card-box]');
+		box.hidden = !view;
+		if (!view) return box.replaceChildren();
+		box.replaceChildren(
+			h('p', { class: 'h4 sq-fscard-title' }, view.title),
+			...(view.line ? [h('p', { class: 'card-text' }, view.line)] : []),
+			h('dl', { class: 'sq-fscard-rows' }, ...view.rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+			h('a', { class: 'textlink', href: view.link }, P.seeCard),
+		);
+	}
+	function paintSwitch() {
+		cardSwitch.setAttribute('aria-checked', String(cardOn));
+		cardSwitch.disabled = cardBusy;
+	}
+	function renderCard(p: PublicProfile, own: boolean) {
+		const theirs = FS ? readCard(p.card, FS) : null;
+		const canSwitch = own && Boolean(myCard);
+		const nudge = own && !myCard && profile.hasFullStack();
+		$('[data-sq-card-own]').hidden = !canSwitch;
+		$('[data-sq-card-nudge]').hidden = !nudge;
+		msg('[data-sq-card-msg]', '');
+		cardOn = Boolean(theirs);
+		paintSwitch();
+		showCard(theirs);
+		$('[data-sq-card]').hidden = !(theirs || canSwitch || nudge);
+		// Shown already, but the card on this phone has changed since (a new look): bring the profile up to date.
+		if (canSwitch && theirs && me && JSON.stringify(theirs.card) !== JSON.stringify(myCard!.card)) {
+			void profile
+				.shareCard(me.code, myCard!.card)
+				.then((ok) => ok && showCard(myCard))
+				.catch(() => {});
+		}
+	}
+	cardSwitch.addEventListener(
+		'click',
+		async () => {
+			if (!me || !myCard || cardBusy) return;
+			const next = !cardOn;
+			cardBusy = true;
+			paintSwitch();
+			msg('[data-sq-card-msg]', '');
+			try {
+				const ok = next ? await profile.shareCard(me.code, myCard.card) : await profile.hideCard(me.code);
+				if (ok) {
+					cardOn = next;
+					showCard(next ? myCard : null);
+				}
+				msg('[data-sq-card-msg]', ok ? (next ? P.cardOn : P.cardOff) : P.cardFailed);
+			} catch {
+				msg('[data-sq-card-msg]', P.cardFailed);
+			} finally {
+				cardBusy = false;
+				paintSwitch();
+			}
+		},
+		{ signal },
+	);
 
 	// Your own profile before the board has given you a public id.
 	function renderOwnLocal() {
@@ -567,6 +658,7 @@ onPage((signal) => {
 		const n = (k: string) => (typeof s[k] === 'number' ? (s[k] as number) : 0);
 		fillProfile({ name: me.name, look: me.look, played: n('played'), wins: n('wins'), streak: n('streak'), max_streak: n('maxStreak'), last_win: n('lastWin') }, true);
 		$('[data-sq-profile-badges]').hidden = true;
+		$('[data-sq-card]').hidden = true;
 		msg('[data-sq-profile-msg]', '');
 	}
 

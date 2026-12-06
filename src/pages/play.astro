@@ -15,6 +15,7 @@ import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { SITE_TITLE } from '../consts';
 import { MAKER } from '../data/avatar';
+import fullstack from '../data/fullstack.json';
 import { PLAY, QUESTS } from '../data/play';
 import { PROFILE as P } from '../data/profile';
 import { ROSEDLE } from '../data/rosedle';
@@ -28,6 +29,18 @@ const BOARD = ['-p--c', 'c-p-c', 'ccccc'];
 // The Full Stack's picture, back to front.
 const LAYERS = ['--blue-300', '--olive-300', '--tea-300', '--raspberry-300', '--blue-500', '--raspberry-700'];
 const TABS = Object.entries(MAKER.tabs);
+// The few words of The Full Stack a card on a profile needs (src/scripts/fullstack-card.ts).
+const FS_WORDS = {
+	archetypes: fullstack.ARCHETYPES,
+	adjectives: Object.fromEntries(Object.entries(fullstack.PRESSURE_TEXT).map(([k, v]) => [k, v[0]])),
+	characters: fullstack.CHARACTERS,
+	layers: fullstack.LAYER_NAMES,
+	big5: Object.fromEntries(Object.entries(fullstack.BIG5).map(([k, v]) => [k, v[0]])),
+	big5Order: fullstack.BIG5_ORDER,
+	tasteWords: Object.keys(fullstack.AES.find((q) => q.kind === 'words')?.words ?? {}),
+	palettes: Object.keys((fullstack.AES[0] as { palettes?: object }).palettes ?? {}),
+};
+const fsWords = JSON.stringify(FS_WORDS).replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
@@ -155,6 +168,18 @@ const TABS = Object.entries(MAKER.tabs);
 						<h2 class="label">{P.badges}</h2>
 						<ul class="sq-badges" data-sq-badge-list></ul>
 					</section>
+					<section class="sq-fs" data-sq-card hidden aria-labelledby="sq-card-h">
+						<h2 class="label" id="sq-card-h">{P.cardHeading}</h2>
+						<div class="sq-own-card" data-sq-card-own hidden>
+							<button class="sq-switch" type="button" role="switch" aria-checked="false" data-sq-card-switch>
+								<span class="sq-track" aria-hidden="true"></span>{P.cardSwitch}
+							</button>
+							<p class="caption">{P.cardSame}</p>
+							<p class="caption sq-msg" data-sq-card-msg role="status" aria-live="polite"></p>
+						</div>
+						<div class="sq-fscard" data-sq-card-box hidden></div>
+						<p class="caption" data-sq-card-nudge hidden>{P.cardNudge} <a class="textlink" href="/personality/">{P.cardNudgeLink}</a></p>
+					</section>
 					<p class="sq-own" data-sq-profile-own hidden>
 						<a class="textlink" href="#maker">{P.changeLook}</a>
 						<a class="textlink" href="#code">{P.myCode}</a>
@@ -190,6 +215,7 @@ const TABS = Object.entries(MAKER.tabs);
 			</section>
 		</main>
 		<Footer />
+		<script is:inline type="application/json" id="sq-fullstack-words" set:html={fsWords} />
 		<script>
 			import '../scripts/play.ts';
 		</script>

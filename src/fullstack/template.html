@@ -534,6 +534,21 @@ button.wl{min-height:44px;padding:0 4px}
 .shared .card{width:min(100%,400px,calc((100vh - 270px)*.8));width:min(100%,400px,calc((100dvh - 270px)*.8))}
 .shared .lead{margin-top:16px}
 .cardlook .ghost{color:var(--brand);font-weight:700;text-align:center}
+/* Side Quests: the switch that shows this card on a profile, and the offer of a Side Quests look in the look editor */
+.sqcard{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:6px;text-align:center}
+.sqcard[hidden],.lk-sq[hidden]{display:none}
+.sqswitch{display:inline-flex;align-items:center;gap:10px;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;font-size:16px;padding:8px 4px;min-height:44px;cursor:pointer}
+.sqswitch .sqtrack{position:relative;flex:none;width:44px;height:26px;border-radius:13px;background:var(--line);transition:background-color .2s ease}
+.sqswitch .sqtrack::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--paper);transition:transform .2s ease}
+.sqswitch[aria-checked=true] .sqtrack{background:var(--brand)}
+.sqswitch[aria-checked=true] .sqtrack::after{transform:translateX(18px)}
+.sqswitch:disabled{opacity:.5;cursor:default}
+.sqcard .small{max-width:24em}
+.sqcard .small:empty{display:none}
+.lk-sq{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding:12px 14px;border-radius:var(--radius-md);background:var(--blue-100)}
+.lk-sq p{margin:0;font-size:16px;line-height:1.35}
+.lk-sq .lk-sq-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){.sqswitch .sqtrack,.sqswitch .sqtrack::after{transition:none}}
 .ch-look{margin-top:12px}
 .ch-look .btn{min-height:44px;padding:8px 14px;font-size:16px}
 
@@ -1141,6 +1156,69 @@ function sendStub(record,reason){
    It cannot read anything back, its own row included. Each send carries the whole record, so the newest one is all that
    matters: if one is on its way, only the latest of the ones behind it goes next, and a send that fails goes again. */
 const SYNC={url:'/*SYNC_URL*/',key:'/*SYNC_KEY*/'},syncOn=!!(SYNC.url&&SYNC.key);
+
+/* ---------- Side Quests profiles ----------
+   Someone signed in to Side Quests (the site's /play page) on this phone can show this card on their profile, and can use
+   their Side Quests look here. Their code is read from Side Quests' own saved profile (sq-profile-1), or from Rosedle's
+   (rosedle-sync-2) unless they signed out on Side Quests. A card on a profile holds exactly what a share link holds
+   (sharePack), never the answers behind it, and nothing goes anywhere until the taker turns the switch on.
+   This page also keeps a small copy of the finished card on this phone (fullstack-card-1): the card's facts, as in a
+   share link, and the face the taker's person has. Side Quests reads it to offer the card switch and "Start from my Full
+   Stack look" on its own pages. The answers never go into it. */
+const SQ={url:'/*SQ_URL*/',key:'/*SQ_KEY*/'},sqOn=!!(SQ.url&&SQ.key);
+const SQ_CARD='fullstack-card-1',SQ_ASKED='fullstack-sq-asked-1';
+const readJSON=k=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'&&!Array.isArray(v)?v:null}catch(e){return null}};
+const isSqCode=c=>typeof c==='string'&&/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(c);
+// who is signed in to Side Quests on this phone: {code, face} or null. The face is checked like any look read back.
+function sqMe(){
+ if(!sqOn)return null;
+ const mine=readJSON('sq-profile-1');
+ if(mine&&isSqCode(mine.code)){const f=cleanLook(Object.assign({},mine.face,{base:'Builder'}));delete f.base;return{code:mine.code,face:f}}
+ const r=readJSON('rosedle-sync-2');
+ if(r&&isSqCode(r.code)&&!(mine&&mine.out===r.code))return{code:r.code,face:{}};
+ return null}
+function sqCall(fn,args){
+ const h={'Content-Type':'application/json',apikey:SQ.key};
+ if(SQ.key.indexOf('eyJ')===0)h.Authorization='Bearer '+SQ.key;
+ return fetch(SQ.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args)}).then(r=>{if(!r.ok)throw new Error(fn+' '+r.status);return r.json()})}
+// the copy Side Quests reads: the card's facts and the face rows (in the same lists Side Quests uses)
+function sqKeep(){
+ try{
+  const w=myWork();if(!w)return;
+  const f=lookOf(w,S.look);
+  localStorage.setItem(SQ_CARD,JSON.stringify({v:1,card:sharePack(),face:{skin:f.skin,hs:f.hs,color:f.color,scarf:f.scarf,glasses:f.glasses,beard:f.beard}}))
+ }catch(e){}}
+// the switch on the finished screen. It stays hidden until the board says whether the card is shown.
+let sqShown=null,sqBusy=false,sqAsked=false;
+function sqSwitchHTML(){
+ if(!sqMe())return'';
+ if(!sqAsked){sqAsked=true;setTimeout(sqCheck,0)}
+ const P=D.PROFILE;
+ return'<div class="sqcard" id="sqcard"'+(sqShown===null?' hidden':'')+'><button class="sqswitch" role="switch" aria-checked="'+(sqShown===true)+'" data-act="sqcard" data-fk="sqcard"'+(sqBusy?' disabled':'')+'><span class="sqtrack" aria-hidden="true"></span>'+esc(P.cardSwitch)+'</button>'+
+  '<p class="small">'+esc(P.cardSame)+'</p><p class="small" id="sqmsg" role="status"></p></div>'}
+function sqPaint(msg){
+ const box=$('#sqcard');if(!box)return;
+ box.hidden=sqShown===null;
+ const b=box.querySelector('.sqswitch');b.setAttribute('aria-checked',String(sqShown===true));b.disabled=sqBusy;
+ if(msg!=null)$('#sqmsg').textContent=msg}
+// asks the board whether the card is on the profile, and brings the profile's copy up to date if the look changed here
+function sqCheck(){
+ const me=sqMe();if(!me)return;
+ sqCall('rosedle_get',{p_code:me.code}).then(r=>{
+  if(!r||!('card' in r)){sqShown=null;sqPaint();return}
+  sqShown=r.card!=null;sqPaint();
+  const pack=sharePack();
+  if(sqShown&&JSON.stringify(r.card)!==JSON.stringify(pack))sqCall('sq_share_card',{p_code:me.code,p_card:pack}).catch(()=>{});
+ }).catch(()=>{sqShown=null;sqPaint()})}
+// the Side Quests face as a look on the taker's person; null if there is nothing to use
+function sqFace(work){
+ const me=sqMe();if(!me||!work)return null;
+ const d={};
+ LOOK_ROWS.forEach(k=>{if(me.face[k]!=null)d[k]=me.face[k]});
+ if(!Object.keys(d).length)return null;
+ d.base=work;
+ const t=lookTidy(d,work);
+ return Object.keys(t).length?t:null}
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // the row is keyed by a uuid. A phone too old to make one (the 'c-' ids above) gets one built by hand, kept with the answers.
 function rowId(){
@@ -2196,9 +2274,10 @@ const SEC={
 };
 function manualText(){return[manualTitle()].concat(manualLines(R).map((l,i)=>(i+1)+'. '+l)).join('\n')}
 function resultsHTML(){
+ sqKeep();
  if(!ui.sec){let wide=false;try{wide=window.matchMedia('(min-width:900px)').matches}catch(e){}ui.sec={};SECS.forEach(k=>ui.sec[k]=wide||k==='character')}
  const E=D.EXPLORE;
- return'<div class="results"><div class="cardcol"><div class="cardwrap"><h1 class="sr-only" tabindex="-1">'+esc(UI.title)+'</h1>'+safe(()=>cardHTML(R))+'<p class="shot">'+esc(UI.screenshot)+'</p><p class="cardshare"><button class="btn out" data-act="share" data-fk="share">'+esc(D.SHARE.button)+'</button><span class="small" id="shared-msg" role="status"></span></p><p class="cardlook"><button class="ghost" data-act="lookopen" data-fk="lookcard">'+esc(D.LOOK.change)+'</button></p><p class="status" id="status" aria-live="polite"></p></div></div>'+
+ return'<div class="results"><div class="cardcol"><div class="cardwrap"><h1 class="sr-only" tabindex="-1">'+esc(UI.title)+'</h1>'+safe(()=>cardHTML(R))+'<p class="shot">'+esc(UI.screenshot)+'</p><p class="cardshare"><button class="btn out" data-act="share" data-fk="share">'+esc(D.SHARE.button)+'</button><span class="small" id="shared-msg" role="status"></span></p><p class="cardlook"><button class="ghost" data-act="lookopen" data-fk="lookcard">'+esc(D.LOOK.change)+'</button></p>'+sqSwitchHTML()+'<p class="status" id="status" aria-live="polite"></p></div></div>'+
   '<div class="dig" id="dig"><h2 class="dig-h" id="dig-h" tabindex="-1">'+esc(E.title)+'</h2><p class="lead dig-lead">'+esc(E.lead)+'</p><div class="secs">'+SECS.map(k=>safe(SEC[k])).join('')+'</div>'+
   '<p class="about">'+esc(UI.about)+'</p><div class="foot"><button class="btn out" data-act="replay" data-fk="replay">'+esc(D.STORY.replay)+'</button>'+
   (ui.wipe?'<p class="wipe" role="group" aria-label="'+esc(X.startOver)+'"><span>'+esc(X.wipeAsk)+'</span><button class="btn" data-act="restart" data-fk="wipeyes">'+esc(X.startOver)+'</button><button class="btn out" data-act="wipeno" data-fk="wipeno">'+esc(X.cancel)+'</button></p>'
@@ -2228,6 +2307,7 @@ VIEW.look=function(){
  const row=(k,label,inner)=>'<div class="lk-row"><p class="lk-lab" id="lkl-'+k+'">'+esc(label)+'</p><div class="lk-strip" data-row="'+k+'" role="group" aria-labelledby="lkl-'+k+'">'+inner+'</div></div>';
  const scarf=v.hs==='hijab';
  return'<div class="look"><h1 class="lk-h" tabindex="-1">'+esc(L.title)+'</h1><p class="lk-lead">'+esc(L.lead)+'</p>'+
+  lookOffer(w)+
   '<div class="lk-stage"><div class="lk-fig"><i class="lk-arch"></i>'+personSVG(w,myStyle(),{look:d,crop:'half'})+'</div>'+
   (lookChanged(d)?'<button class="ghost lk-reset" data-act="lookreset" data-fk="lkreset">'+esc(L.reset)+'</button>':'')+'</div>'+
   row('skin',L.skin,SKINS.map((c,i)=>sw('skin',i,L.skin+' '+(i+1),dot(c))).join(''))+
@@ -2238,6 +2318,11 @@ VIEW.look=function(){
   (scarf?'':row('beard',L.beard,[['none',L.none],['full',L.beard_full]].map(x=>sw('beard',x[0],x[1],head('beard',x[0]),true)).join('')))+'</div>'+
   '<p class="small lk-priv">'+esc(L.private)+'</p>'+
   '<div class="nav lk-nav"><button class="ghost" data-act="lookskip" data-fk="lkskip">'+esc(L.skip)+'</button><button class="btn" data-act="lookdone" data-fk="lkdone">'+esc(L.done)+'</button></div></div>'};
+// the offer of the taker's Side Quests look, once per phone, for someone signed in there who has one
+function lookOffer(w){
+ const P=D.PROFILE;
+ if(readJSON(SQ_ASKED)||!sqFace(w))return'';
+ return'<div class="lk-sq" role="group" aria-label="'+esc(P.useLookAsk)+'"><p>'+esc(P.useLookAsk)+'</p><p class="small">'+esc(P.useLookNote)+'</p><div class="lk-sq-btns"><button class="btn" data-act="sqlookuse" data-fk="sqlookuse">'+esc(P.useLook)+'</button><button class="ghost" data-act="sqlookno" data-fk="sqlookno">'+esc(P.notThisTime)+'</button></div></div>'}
 // redraw the editor after a choice, leaving every row and the page where the taker had scrolled them
 function lookRepaint(fk){
  const pos={},y=window.scrollY;
@@ -2397,6 +2482,20 @@ const ACT={
   const panel=$('#en-panel');
   if(panel){$$('.pt',svg).forEach(g=>g.classList.toggle('on',g===el));panel.innerHTML=ennPanel(t)}},
  lookopen(el){ui.look={draft:Object.assign({},S.look),y:window.scrollY,fk:el.dataset.fk||''};lock();render({sub:true});lookCentre()},
+ // the offer is answered once per phone: yes puts the Side Quests face on the draft, which still needs Looks like me
+ sqlookuse(){
+  const f=sqFace(myWork());
+  try{localStorage.setItem(SQ_ASKED,'{"asked":1}')}catch(e){}
+  if(f)ui.look.draft=f;
+  lookRepaint('lkdone')},
+ sqlookno(){try{localStorage.setItem(SQ_ASKED,'{"asked":1}')}catch(e){}lookRepaint('lkdone')},
+ sqcard(){
+  const me=sqMe();if(!me||sqBusy||sqShown===null)return;
+  const P=D.PROFILE,on=!sqShown;
+  sqBusy=true;sqPaint('');
+  (on?sqCall('sq_share_card',{p_code:me.code,p_card:sharePack()}):sqCall('sq_hide_card',{p_code:me.code}))
+   .then(ok=>{sqBusy=false;if(ok)sqShown=on;sqPaint(ok?(on?P.cardOn:P.cardOff):P.cardFailed)})
+   .catch(()=>{sqBusy=false;sqPaint(P.cardFailed)})},
  lookset(el){
   const k=el.dataset.k,raw=el.dataset.v,d=Object.assign({},ui.look.draft);
   d[k]=k==='hs'||k==='beard'?raw:+raw;
