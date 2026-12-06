@@ -10,10 +10,12 @@ Neighborhood folder on December 6, 2026.
 `cast2.js`). The `scale` field is the height tier (`_k`). Groups
 match the Upstream cast groups.
 
-Thirty-eight of the forty neighbors are included. John and Hank are
-excluded (drawn from real people). The four School group teachers
-have empty names because their current names are placeholders for
-Meredith to rewrite.
+Thirty-eight of the forty neighbors are included, plus Meredith
+herself as the host. John and Hank are excluded (drawn from real
+people). Meredith uses the `curtain` hairstyle added to the C2
+builder for this purpose. The four School group teachers have empty
+names because their current names are placeholders for Meredith to
+rewrite.
 
 ## builder.ts
 
@@ -50,7 +52,7 @@ To regenerate after the cast changes:
    folder.
 2. For each starter, merge `c.o` with `OV[c.id]`, remove `_k`,
    `_locked` and `_height`, and store `_k` as `scale` (default 1).
-3. Exclude `john`, `hank` and `meredith`.
+3. Exclude `john` and `hank`.
 4. Verify every starter draws identically: load the site's builder
    (`upstream-lib.js` and `upstream-lib2.js`), call `C2` with the
    merged options from both sources, and compare the SVG output
