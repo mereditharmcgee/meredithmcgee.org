@@ -9,6 +9,7 @@
 // comes from the daily history, which only starts when the database began
 // saving it.
 import { LAUNCH_DATE, ROSEDLE } from '../data/rosedle';
+import { paintPeople, personSlot } from './avatar';
 import type { BoardRow, HistoryRow } from './rosedle-sync';
 
 const F = ROSEDLE.family;
@@ -248,6 +249,22 @@ export class FamilyBoard {
 		else if (this.view === 'words') parts.push(...this.wordsView());
 		else parts.push(...this.todayView(full));
 		this.out.replaceChildren(...parts);
+		if (this.people) paintPeople(this.out);
+	}
+
+	// People (Side Quests profiles) show once the database has the Side
+	// Quests setup, which sends a look with every player. Before that the
+	// board is drawn as it always was. Someone without a look yet is the
+	// plain default person.
+	private get people() {
+		return this.players.some((r) => 'look' in r);
+	}
+	private lookOf(pid: string) {
+		return this.players.find((r) => r.pid === pid)?.look ?? {};
+	}
+	private head(pid: string | undefined, name: string) {
+		if (!this.people || !pid) return null;
+		return personSlot(this.lookOf(pid), { crop: 'head', initial: name, cls: 'sq-head-ring rd-head' });
 	}
 
 	private renderTotals(full: boolean) {
@@ -282,6 +299,8 @@ export class FamilyBoard {
 			const me = this.isMe(line);
 			const name = h('th', { scope: 'row' });
 			if (line.rank) name.append(h('span', { class: 'rd-rank' }, `${line.rank}.`));
+			const head = this.head(line.pid, line.name);
+			if (head) name.append(head);
 			name.append(full && line.pid ? h('button', { type: 'button', class: 'rd-name', 'data-card': line.pid }, line.name) : line.name);
 			if (me) name.append(h('span', { class: 'rd-you' }, ` (${F.you})`));
 			if (line.pid) name.append(...this.trophiesFor(line.pid));
@@ -342,6 +361,7 @@ export class FamilyBoard {
 						h(
 							'li',
 							{ 'data-place': String(i + 1) },
+							this.podiumPeople(places[i].pids, i === 0),
 							h('span', { class: 'rd-podium-names' }, this.names(places[i].pids)),
 							h('span', { class: 'rd-podium-step' }, h('span', { class: 'rd-podium-place' }, F.places[i]), h('span', {}, `${places[i].guesses}/${TRIES}`)),
 						),
@@ -351,6 +371,20 @@ export class FamilyBoard {
 		}
 		box.append(h('p', { class: 'caption' }, fill(F.yesterdaySummary, { solved: sum.solved, played: sum.played, avg: two(sum.avg) })));
 		return box;
+	}
+
+	// Everyone on one step of the podium, standing. First place waves.
+	private podiumPeople(pids: string[], first: boolean) {
+		if (!this.people) return null;
+		const shown = pids.slice(0, 3);
+		return h(
+			'span',
+			{ class: 'rd-podium-people', 'aria-hidden': 'true', 'data-n': String(shown.length) },
+			...shown.map((pid) => {
+				const look = this.lookOf(pid);
+				return personSlot(first && look && typeof look === 'object' ? { ...look, pose: 'wave' } : look, { crop: 'full', initial: this.nameOf(pid) });
+			}),
+		);
 	}
 
 	private periodView(kind: 'week' | 'month'): Node[] {
@@ -433,16 +467,20 @@ export class FamilyBoard {
 	private records() {
 		const R = F.records;
 		const list = h('dl', { class: 'rd-records' });
-		const add = (label: string, text: string) => text && list.append(h('div', {}, h('dt', {}, label), h('dd', {}, text)));
-		const counted = (pick: (r: BoardRow) => number) =>
-			this.players
-				.filter((r) => pick(r) > 0)
-				.sort((a, b) => pick(b) - pick(a) || a.name.localeCompare(b.name))
-				.map((r) => `${r.name} (${pick(r)})`)
-				.join(', ');
+		const add = (label: string, text: string | Node) => text && list.append(h('div', {}, h('dt', {}, label), h('dd', {}, text)));
+		// Each record holder with their head, then the same text as before.
+		const holders = (rows: BoardRow[], text: string) => {
+			const heads = rows.map((r) => this.head(r.pid, r.name)).filter((x): x is HTMLSpanElement => Boolean(x));
+			return heads.length ? h('span', { class: 'rd-rec' }, h('span', { class: 'rd-rec-heads' }, ...heads), text) : text;
+		};
+		const counted = (pick: (r: BoardRow) => number) => {
+			const rows = this.players.filter((r) => pick(r) > 0).sort((a, b) => pick(b) - pick(a) || a.name.localeCompare(b.name));
+			return rows.length ? holders(rows, rows.map((r) => `${r.name} (${pick(r)})`).join(', ')) : '';
+		};
 		const best = (pick: (r: BoardRow) => number) => {
 			const top = Math.max(0, ...this.players.map(pick));
-			return top > 0 ? `${this.players.filter((r) => pick(r) === top).map((r) => r.name).join(', ')} (${top})` : '';
+			const rows = this.players.filter((r) => pick(r) === top);
+			return top > 0 ? holders(rows, `${rows.map((r) => r.name).join(', ')} (${top})`) : '';
 		};
 		add(R.firstTry, counted((r) => r.dist?.[0] ?? 0));
 		add(R.streak, best((r) => r.max_streak));
@@ -558,7 +596,8 @@ export class FamilyBoard {
 
 		const parts: Node[] = [
 			h('button', { type: 'button', class: 'rd-linkbtn', 'data-back': true }, `← ${F.back}`),
-			h('h3', { class: 'h4 rd-card-name', tabindex: '-1', 'data-focus': true }, r.name, me ? h('span', { class: 'rd-you' }, ` (${F.you})`) : null, ...this.trophiesFor(pid)),
+			h('h3', { class: 'h4 rd-card-name', tabindex: '-1', 'data-focus': true }, this.head(pid, r.name), r.name, me ? h('span', { class: 'rd-you' }, ` (${F.you})`) : null, ...this.trophiesFor(pid)),
+			...(this.people ? [h('a', { class: 'textlink rd-profile-link', href: `/play/#p=${encodeURIComponent(pid)}` }, fill(F.profileLink, { name: r.name }))] : []),
 			stats,
 			h('section', {}, h('h3', { class: 'label' }, K.guesses), chart),
 			h('section', {}, h('h3', { class: 'label' }, K.badges), badges),

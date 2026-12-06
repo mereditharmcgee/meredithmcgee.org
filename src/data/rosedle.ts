@@ -117,6 +117,8 @@ export const ROSEDLE = {
 		wordBest: 'Best: {names} in {n}',
 		wordsEmpty: 'Word recaps show up here after each day ends.',
 		back: 'Back to the board',
+		// Side Quests profiles. A placeholder for Meredith to rewrite. {name} is filled in.
+		profileLink: 'See {name}’s profile',
 		card: {
 			games: 'Games',
 			winPct: 'Win %',

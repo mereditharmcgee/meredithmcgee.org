@@ -3,19 +3,31 @@
 // the list of projects are in src/data/play.ts. Like Rosedle, it is not in
 // the site menu. It is kept out of search results and the sitemap too, so
 // it is only there for people Meredith sends it to.
+//
+// Profiles (src/scripts/play.ts) live on this page too, as views that take
+// turns on screen: home, making a profile (#join), the avatar maker (#maker),
+// a profile (#p=<public id>, or #me for your own) and your code (#code).
+// With scripts off, or without the family board's database, only the home
+// view shows, exactly as before. Their wording is in src/data/profile.ts and
+// src/data/avatar.ts.
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { SITE_TITLE } from '../consts';
+import { MAKER } from '../data/avatar';
 import { PLAY, QUESTS } from '../data/play';
+import { PROFILE as P } from '../data/profile';
+import { ROSEDLE } from '../data/rosedle';
 import '../styles/pages.css';
 import '../styles/play.css';
+import '../styles/people.css';
 
 // Rosedle's picture: three guesses, the last one solved. p is the tan
 // wrong-spot tile, c the raspberry right-spot tile, and a dash a miss.
 const BOARD = ['-p--c', 'c-p-c', 'ccccc'];
 // The Full Stack's picture, back to front.
 const LAYERS = ['--blue-300', '--olive-300', '--tea-300', '--raspberry-300', '--blue-500', '--raspberry-700'];
+const TABS = Object.entries(MAKER.tabs);
 ---
 
 <!doctype html>
@@ -26,41 +38,160 @@ const LAYERS = ['--blue-300', '--olive-300', '--tea-300', '--raspberry-300', '--
 	</head>
 	<body>
 		<Header />
-		<main id="main">
-			<header class="phero p-build">
-				<div class="wrap phero-in">
-					<div class="phero-text">
-						<p class="label">{PLAY.name}</p>
-						<h1 class="phero-h sm">{PLAY.headline}</h1>
-						<p class="lede">{PLAY.lede}</p>
+		<main id="main" data-sq>
+			<div data-sq-view="home">
+				<header class="phero p-build" data-sq-out>
+					<div class="wrap phero-in">
+						<div class="phero-text">
+							<p class="label">{PLAY.name}</p>
+							<h1 class="phero-h sm">{PLAY.headline}</h1>
+							<p class="lede">{PLAY.lede}</p>
+						</div>
+					</div>
+				</header>
+
+				<header class="phero p-build sq-hello" data-sq-in hidden>
+					<div class="wrap sq-hello-in">
+						<a class="sq-hello-person" href="#me" data-sq-hello-person tabindex="-1" aria-hidden="true"></a>
+						<div class="sq-hello-text">
+							<p class="label">{PLAY.name}</p>
+							<h1 class="phero-h sm" data-sq-hello tabindex="-1"></h1>
+							<p class="caption" data-sq-streak></p>
+							<a class="textlink" href="#me">{P.yourProfile}</a>
+						</div>
+					</div>
+				</header>
+
+				<section class="wrap sec">
+					<p class="caption sq-msg" data-sq-msg role="status" aria-live="polite"></p>
+					<section class="sq-today" data-sq-today hidden aria-labelledby="sq-today-h">
+						<h2 class="label" id="sq-today-h">{P.todayHeading}</h2>
+						<ul class="sq-heads" data-sq-heads></ul>
+						<p class="caption" data-sq-today-line></p>
+					</section>
+					<div class="cards">
+						{QUESTS.map((q) => (
+							<article class="card quest" data-quest={q.art}>
+								<a class="quest-art" href={q.href} tabindex="-1" aria-hidden="true">
+									{q.art === 'rosedle' ? (
+										<span class="art-rosedle">
+											{BOARD.join('').split('').map((m) => <i data-m={m === '-' ? undefined : m}></i>)}
+										</span>
+									) : (
+										<span class="art-stack">
+											{LAYERS.map((c, i) => <i style={`--c: var(${c}); --n: ${LAYERS.length - 1 - i}`}></i>)}
+										</span>
+									)}
+								</a>
+								<p class="label">{q.label}</p>
+								<h2 class="h3"><a href={q.href}>{q.title}</a></h2>
+								<p class="card-text">{q.blurb}</p>
+								<a class="go" href={q.href}><span data-quest-action>{q.action}</span> <span aria-hidden="true">→</span></a>
+							</article>
+						))}
+						<article class="card quest" data-sq-make hidden>
+							<a class="quest-art sq-make-art" href="#join" tabindex="-1" aria-hidden="true" data-sq-make-art></a>
+							<p class="label">{P.makeCard.label}</p>
+							<h2 class="h3"><a href="#join">{P.makeCard.title}</a></h2>
+							<p class="card-text">{P.makeCard.blurb}</p>
+							<a class="go" href="#join">{P.makeCard.action} <span aria-hidden="true">→</span></a>
+						</article>
+					</div>
+				</section>
+			</div>
+
+			<section class="wrap sec sq-view sq-narrow" data-sq-view="join" hidden aria-labelledby="sq-join-h">
+				<a class="textlink" href="#">← {P.back}</a>
+				<h1 class="h2" id="sq-join-h" tabindex="-1">{P.joinHeading}</h1>
+				<p class="body-lg">{P.joinIntro}</p>
+				<form class="sq-form sq-box" data-sq-code-form>
+					<p class="h4">{P.haveCode}</p>
+					<label for="sq-code-in">{P.codeLabel}</label>
+					<input id="sq-code-in" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="K7Q-M2X" />
+					<button class="btn solid" type="submit">{P.useCode}</button>
+					<p class="caption">{P.codeKeeps}</p>
+				</form>
+				<p class="sq-or">{P.or}</p>
+				<form class="sq-form" data-sq-name-form>
+					<label for="sq-name-in">{P.nameLabel}</label>
+					<input id="sq-name-in" name="name" autocomplete="given-name" autocapitalize="words" maxlength="24" required />
+					<button class="btn" type="submit">{P.next}</button>
+				</form>
+				<p class="caption sq-msg" data-sq-join-msg role="status" aria-live="polite"></p>
+			</section>
+
+			<section class="sq-view sq-maker" data-sq-view="maker" hidden aria-labelledby="sq-maker-h">
+				<h1 class="sr-only" id="sq-maker-h" tabindex="-1">{MAKER.preview}</h1>
+				<div class="sq-maker-stage" data-sq-stage></div>
+				<div class="sq-maker-tools">
+					<button class="textlink sq-maker-cancel" type="button" data-sq-cancel>← {MAKER.cancel}</button>
+					<div class="sq-tabs" role="tablist" aria-label={MAKER.tabsLabel} data-sq-tabs>
+						{TABS.map(([id, label], i) => (
+							<button type="button" role="tab" id={`sq-tab-${id}`} aria-controls="sq-panel" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-tab={id}>{label}</button>
+						))}
+					</div>
+					<div class="sq-panel" id="sq-panel" role="tabpanel" data-sq-panel tabindex="0"></div>
+					<div class="sq-maker-bar">
+						<button class="btn" type="button" data-sq-undo>{MAKER.undo}</button>
+						<button class="btn solid" type="button" data-sq-save>{MAKER.save}</button>
+					</div>
+					<p class="caption sq-msg" data-sq-maker-msg role="status" aria-live="polite"></p>
+				</div>
+			</section>
+
+			<section class="sq-view sq-profile" data-sq-view="profile" hidden aria-labelledby="sq-profile-h">
+				<div class="sq-profile-top">
+					<div class="wrap sq-narrow">
+						<a class="textlink" href="#">← {P.back}</a>
+						<div class="sq-profile-person" data-sq-profile-person></div>
+						<h1 class="h2" id="sq-profile-h" tabindex="-1" data-sq-profile-name></h1>
+						<p class="caption" data-sq-profile-since></p>
 					</div>
 				</div>
-			</header>
-
-			<section class="wrap sec">
-				<div class="cards">
-					{QUESTS.map((q) => (
-						<article class="card quest">
-							<a class="quest-art" href={q.href} tabindex="-1" aria-hidden="true">
-								{q.art === 'rosedle' ? (
-									<span class="art-rosedle">
-										{BOARD.join('').split('').map((m) => <i data-m={m === '-' ? undefined : m}></i>)}
-									</span>
-								) : (
-									<span class="art-stack">
-										{LAYERS.map((c, i) => <i style={`--c: var(${c}); --n: ${LAYERS.length - 1 - i}`}></i>)}
-									</span>
-								)}
-							</a>
-							<p class="label">{q.label}</p>
-							<h2 class="h3"><a href={q.href}>{q.title}</a></h2>
-							<p class="card-text">{q.blurb}</p>
-							<a class="go" href={q.href}>{q.action} <span aria-hidden="true">→</span></a>
-						</article>
-					))}
+				<div class="wrap sec sq-narrow stack">
+					<p class="caption sq-msg" data-sq-profile-msg role="status" aria-live="polite"></p>
+					<dl class="sq-stats" data-sq-profile-stats></dl>
+					<section data-sq-profile-badges hidden>
+						<h2 class="label">{P.badges}</h2>
+						<ul class="sq-badges" data-sq-badge-list></ul>
+					</section>
+					<p class="sq-own" data-sq-profile-own hidden>
+						<a class="textlink" href="#maker">{P.changeLook}</a>
+						<a class="textlink" href="#code">{P.myCode}</a>
+					</p>
 				</div>
+			</section>
+
+			<section class="wrap sec sq-view sq-narrow" data-sq-view="code" hidden aria-labelledby="sq-code-h">
+				<a class="textlink" href="#">← {P.back}</a>
+				<h1 class="h2" id="sq-code-h" tabindex="-1">{P.codeHeading}</h1>
+				<p class="caption sq-msg" data-sq-code-msg role="status" aria-live="polite"></p>
+				<div class="sq-codebox">
+					<span class="sq-codebox-person" data-sq-code-person></span>
+					<span>
+						<span class="label">{P.codeHeading}</span>
+						<span class="sq-code" data-sq-my-code></span>
+					</span>
+				</div>
+				<button class="btn" type="button" data-sq-copy>{P.copy}</button>
+				<p class="caption">{ROSEDLE.family.codeHelp}</p>
+				<p><strong>{P.newPhone}</strong> {P.newPhoneText}</p>
+				<form class="sq-form" data-sq-rename hidden>
+					<label for="sq-rename-in">{P.nameLabel}</label>
+					<input id="sq-rename-in" name="name" autocomplete="given-name" autocapitalize="words" maxlength="24" required />
+					<button class="btn solid" type="submit">{P.saveName}</button>
+				</form>
+				<div class="sq-actions">
+					<button class="btn" type="button" data-sq-rename-open>{P.changeName}</button>
+					<a class="btn" href="#maker">{P.changeLook}</a>
+					<button class="btn sq-quiet" type="button" data-sq-signout>{P.signOut}</button>
+				</div>
+				<p class="caption">{P.signOutNote}</p>
 			</section>
 		</main>
 		<Footer />
+		<script>
+			import '../scripts/play.ts';
+		</script>
 	</body>
 </html>

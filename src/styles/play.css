@@ -21,3 +21,100 @@
 	.art-stack i { transition: transform .3s ease; }
 	.quest:hover .art-stack i { transform: translate(calc(var(--n) * 11px), calc(var(--n) * -11px)); }
 }
+
+/* ---------- profiles ----------
+   The signed-in home, making a profile, the avatar maker, profiles and the
+   code screen (src/scripts/play.ts). Only one view shows at a time. People
+   are drawn by the Upstream builder (src/styles/people.css). */
+[data-sq] [hidden] { display: none !important; }
+.sq-msg:empty { display: none; }
+.sq-narrow { max-width: 40rem; }
+.sq-view { display: flex; flex-direction: column; gap: 16px; }
+.sq-view h1:focus, .sq-view h1:focus-visible { outline: none; }
+
+/* Signed in: the greeting with your person. */
+.sq-hello-in { display: flex; align-items: flex-end; gap: clamp(12px, 3vw, 32px); padding-top: 20px; }
+.sq-hello-person { flex: none; width: clamp(110px, 26vw, 180px); }
+.sq-hello-person .sq-person { width: 100%; aspect-ratio: 1; }
+.sq-hello-text { display: flex; flex-direction: column; gap: 6px; padding-bottom: clamp(18px, 3vw, 36px); min-width: 0; }
+.sq-hello-text .phero-h { overflow-wrap: anywhere; }
+
+/* Today in the family: a row of heads, ringed if they've played. */
+.sq-today { display: flex; flex-direction: column; gap: 10px; margin-bottom: 36px; }
+.sq-heads { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.sq-heads a { display: block; border-radius: 50%; }
+.sq-heads .sq-head-ring { width: 44px; height: 44px; }
+.sq-heads li[data-done] .sq-head-ring { box-shadow: 0 0 0 3px var(--brand); }
+
+/* The make-a-profile card's picture. */
+.sq-make-art { background: var(--blue-100); }
+.sq-make-art .sq-person { height: 92%; aspect-ratio: 1 / 1.8; }
+
+/* Forms. */
+.sq-form { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.sq-form label { font-weight: 700; font-size: 16px; }
+.sq-form input { padding: 11px 12px; border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: 18px/1.3 var(--font-body); min-width: 0; }
+.sq-form input:focus { border-color: var(--muted); }
+.sq-form .btn { align-self: flex-start; }
+.sq-form .h4 { margin: 0; }
+.sq-box { padding: 18px; border-radius: var(--radius-md); background: var(--blue-100); }
+.sq-or { margin: 0; text-align: center; color: var(--muted); }
+
+/* The avatar maker: the person on top, the choices below. On a wide
+   screen they sit side by side. */
+.sq-maker { padding-bottom: 40px; }
+.sq-maker-stage { display: grid; place-items: center; background: var(--blue-100); padding: 12px 16px 6px; }
+.sq-maker-stage .sq-person { height: clamp(170px, 32vh, 360px); aspect-ratio: 236 / 424; }
+.sq-maker-tools { display: flex; flex-direction: column; gap: 14px; width: min(100% - 32px, 46rem); margin-inline: auto; }
+.sq-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.sq-tabs button { flex: none; padding: 12px 10px 10px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 16px; cursor: pointer; }
+.sq-tabs button[aria-selected='true'] { color: var(--ink); font-weight: 700; border-bottom-color: var(--brand); }
+.sq-panel { display: flex; flex-direction: column; gap: 18px; }
+.sq-panel:focus-visible { outline: 2px solid var(--muted); outline-offset: 4px; }
+.sq-group { display: flex; flex-direction: column; gap: 10px; }
+.sq-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.sq-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px 8px; border: 1.5px solid var(--line); border-radius: var(--radius-md); background: var(--linen); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.2; cursor: pointer; min-width: 0; }
+.sq-tile[aria-pressed='true'] { border-color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); background: var(--paper); }
+.sq-tile-art { display: block; width: 100%; aspect-ratio: 1; }
+.sq-tile-art svg { display: block; width: 100%; height: 100%; }
+.sq-tile-name { overflow-wrap: anywhere; text-align: center; }
+.sq-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.sq-swatch { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--line); border-radius: 50%; background: var(--paper); cursor: pointer; }
+.sq-swatch-dot { width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+.sq-swatch[aria-pressed='true'] { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
+.sq-scratch { align-self: flex-start; }
+.sq-maker-bar { position: sticky; bottom: 0; z-index: 1; display: flex; gap: 8px; padding: 10px 0; background: var(--paper); border-top: 1px solid var(--line); }
+.sq-maker-bar .btn { padding: 10px 16px; }
+.sq-maker-bar .btn.solid { flex: 1 1 auto; }
+.sq-maker-cancel { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; cursor: pointer; }
+.sq-maker-bar .btn:disabled { opacity: .45; cursor: default; }
+
+@media (min-width: 900px) {
+	.sq-maker { flex-direction: row; align-items: flex-start; gap: 32px; width: min(100% - 64px, var(--page-max)); margin-inline: auto; padding-top: 28px; }
+	.sq-maker-stage { position: sticky; top: 16px; flex: 0 0 340px; border-radius: var(--radius-md); }
+	.sq-maker-tools { flex: 1 1 auto; margin: 0; }
+}
+
+/* A profile. */
+.sq-profile-top { background: var(--blue-100); padding-block: 16px 22px; }
+.sq-profile-top .sq-narrow { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.sq-profile-top .textlink { align-self: flex-start; }
+.sq-profile-person .sq-person { height: clamp(220px, 40vh, 320px); aspect-ratio: 236 / 424; }
+.sq-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; text-align: center; }
+.sq-stats div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.sq-stats dt { font-size: 14px; color: var(--muted); }
+.sq-stats dd { margin: 0; font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: clamp(26px, 6vw, 36px); line-height: 1; color: var(--brand); font-variant-numeric: tabular-nums; }
+.sq-badges { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sq-badges li { display: flex; flex-direction: column; gap: 1px; }
+.sq-badge-name { font-weight: 700; }
+.sq-own { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+
+/* Your code. */
+.sq-codebox { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--linen); }
+.sq-codebox > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sq-codebox .sq-head-ring { width: 52px; height: 52px; }
+.sq-code { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: clamp(28px, 8vw, 38px); letter-spacing: .04em; line-height: 1.1; }
+.sq-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sq-actions .sq-quiet { border-color: var(--line); color: var(--muted); }
+.sq-actions .sq-quiet:hover { background: var(--linen); color: var(--ink); }
+.sq-view > .btn { align-self: flex-start; }

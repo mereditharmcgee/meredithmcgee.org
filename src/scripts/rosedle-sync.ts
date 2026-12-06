@@ -15,6 +15,10 @@ export interface Remote {
 	pid?: string;
 	stats: Record<string, unknown>;
 	game: Record<string, unknown>;
+	// The player's Side Quests person and Full Stack card. Missing until the
+	// database has the Side Quests setup.
+	look?: unknown;
+	card?: unknown;
 }
 
 export interface BoardRow {
@@ -34,6 +38,9 @@ export interface BoardRow {
 	// guesses (1 to 6). Missing until the database has the December 2026 setup.
 	win_guesses?: number;
 	dist?: number[];
+	// The player's Side Quests person, checked by src/scripts/avatar.ts before
+	// it is drawn. Missing until the database has the Side Quests setup.
+	look?: unknown;
 }
 
 // One player's result on one day: how many guesses, and whether they won.
@@ -44,7 +51,18 @@ export interface HistoryRow {
 	won: boolean;
 }
 
-async function rpc<T>(fn: string, args: object): Promise<T> {
+// A failed call. status is the HTTP status, or 0 when the call never got an answer.
+export class RpcError extends Error {
+	constructor(
+		message: string,
+		public status: number,
+	) {
+		super(message);
+	}
+}
+
+// Side Quests (src/scripts/profile.ts) makes its calls through here too.
+export async function rpc<T>(fn: string, args: object): Promise<T> {
 	const headers: Record<string, string> = { 'Content-Type': 'application/json', apikey: SYNC_KEY };
 	// Older Supabase keys are tokens that also go in the Authorization header.
 	if (SYNC_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SYNC_KEY}`;
@@ -56,8 +74,10 @@ async function rpc<T>(fn: string, args: object): Promise<T> {
 			headers,
 			body: JSON.stringify(args),
 			signal: stop.signal,
+		}).catch((e: unknown) => {
+			throw new RpcError(`${fn} got no answer: ${String(e)}`, 0);
 		});
-		if (!res.ok) throw new Error(`${fn} failed with ${res.status}`);
+		if (!res.ok) throw new RpcError(`${fn} failed with ${res.status}`, res.status);
 		return (await res.json()) as T;
 	} finally {
 		clearTimeout(timer);

@@ -44,6 +44,12 @@ const PRACTICE_KEY = 'rosedle-practice-2';
 const LOG_KEY = 'rosedle-log-2';
 // Set once the home-screen app's first-launch welcome has been answered.
 const APP_KEY = 'rosedle-app-2';
+// A code this device signed out of in Rosedle, so it isn't picked up again
+// from Side Quests on the next visit.
+const OUT_KEY = 'rosedle-out-2';
+// Side Quests' saved profile (src/scripts/profile.ts). Rosedle only reads it:
+// someone who made their profile there first is the same player here.
+const SIDE_QUESTS_KEY = 'sq-profile-1';
 
 // The home-screen app's offline helper (public/rosedle/sw.js). Registering it
 // is harmless in a normal browser tab, and a failure changes nothing.
@@ -857,11 +863,37 @@ onPage((signal) => {
 			() => {
 				const code = me?.code ?? '';
 				forget();
+				write(OUT_KEY, code);
 				familyMsg(R.family.signedOut.replace('{code}', code));
 			},
 			{ signal },
 		);
 		renderFamily();
+		void fromSideQuests();
+	}
+
+	// Someone who made their profile on Side Quests first already has a code
+	// on this device. With no code of Rosedle's own, it is picked up with the
+	// same steps as entering a code by hand, so games played here carry over.
+	// A code signed out of on Side Quests (or in Rosedle) is left alone.
+	async function fromSideQuests() {
+		if (me || !familyEl) return;
+		const saved = read<{ code?: unknown }>(SIDE_QUESTS_KEY);
+		const code = typeof saved?.code === 'string' ? cleanCode(saved.code) : '';
+		if (!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(code) || read<string>(OUT_KEY) === code) return;
+		let remote: Remote | null;
+		try {
+			remote = await sync.get(code);
+		} catch {
+			return;
+		}
+		if (signal.aborted || me || !remote) return;
+		me = { code, name: remote.name, pid: remote.pid };
+		write(SYNC_KEY, me);
+		await pull();
+		renderFamily();
+		renderStats();
+		if (!familyEl.hidden) await loadBoard();
 	}
 
 	// Catching up on past days.

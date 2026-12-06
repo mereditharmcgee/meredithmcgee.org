@@ -15,6 +15,13 @@ excluded (drawn from real people). The four School group teachers
 have empty names because their current names are placeholders for
 Meredith to rewrite.
 
+## builder.ts
+
+`builder.ts` loads the site's copies of the builder
+(`src/fullstack/upstream-lib.js` and `upstream-lib2.js`, never edited)
+for Side Quests and the Rosedle board, the same way The Full Stack
+does. `src/scripts/avatar.ts` is the only thing that uses it.
+
 ## Rules
 
 - These are reference copies. The originals live in the Upstream

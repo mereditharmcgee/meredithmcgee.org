@@ -103,10 +103,19 @@ begin
 	end loop;
 end $$;
 
--- Get: a player's name, public id, stats and board, by their code. Null if no match.
+-- Side Quests profiles (December 2026). Each player can also have a person
+-- (look), drawn by the page from a few small choices, and their Full Stack
+-- card if they choose to show it (card, null until then). A look or card
+-- never holds drawing code, colors typed by hand, or quiz answers.
+alter table public.rosedle_players add column if not exists look jsonb not null default '{}'::jsonb;
+alter table public.rosedle_players add column if not exists card jsonb;
+alter table public.rosedle_players add column if not exists profile_at timestamptz;
+
+-- Get: a player's name, public id, stats, board, person and card, by their
+-- code. Null if no match.
 create or replace function public.rosedle_get(p_code text)
 returns jsonb language sql stable security definer set search_path = public as $$
-	select jsonb_build_object('name', name, 'pid', pid, 'stats', stats, 'game', game)
+	select jsonb_build_object('name', name, 'pid', pid, 'stats', stats, 'game', game, 'look', look, 'card', card)
 	from rosedle_players
 	where code = upper(btrim(coalesce(p_code, '')));
 $$;
@@ -134,7 +143,7 @@ begin
 	return true;
 end $$;
 
--- Board: everyone's numbers and today's result, with no codes and no guesses.
+-- Board: everyone's numbers, today's result and person, with no codes and no guesses.
 -- dist is each player's wins by number of guesses (1 to 6), and win_guesses
 -- adds up the guesses behind all of their wins, for the all-time average.
 -- Its columns have changed before, so it is dropped and made again each run.
@@ -142,7 +151,7 @@ drop function if exists public.rosedle_board();
 create function public.rosedle_board()
 returns table (
 	pid uuid, name text, played int, wins int, streak int, max_streak int, last_win int, last_played int,
-	game_day int, game_status text, game_guesses int, win_guesses int, dist int[]
+	game_day int, game_status text, game_guesses int, win_guesses int, dist int[], look jsonb
 )
 language sql stable security definer set search_path = public as $$
 	select
@@ -162,8 +171,12 @@ language sql stable security definer set search_path = public as $$
 				with ordinality as d(n, i)
 			where d.i <= 6 and d.n ~ '^[0-9]{1,6}$'),
 		array(select case when (p.stats -> 'dist' ->> i) ~ '^[0-9]{1,6}$' then (p.stats -> 'dist' ->> i)::int else 0 end
-			from generate_series(0, 5) as i)
+			from generate_series(0, 5) as i),
+		p.look
 	from rosedle_players p
+	-- Someone who made a Side Quests profile but has never opened Rosedle
+	-- has no game yet, and stays off the board until they play.
+	where rosedle_int(p.stats, 'played') > 0 or p.game ? 'day'
 	order by p.updated_at desc
 	limit 200;
 $$;
@@ -181,6 +194,110 @@ language sql stable security definer set search_path = public as $$
 	limit 20000;
 $$;
 
+-- Side Quests. The page decides what a look means and checks it again
+-- when it reads one back; these checks only refuse anything that isn't
+-- even shaped like a look: an object of at most 24 known keys, every value
+-- a small whole number (0 to 63) or a short lowercase name, at most 1 KB.
+create or replace function public.sq_look_ok(p_look jsonb)
+returns boolean language sql immutable set search_path = public as $$
+	select jsonb_typeof(p_look) = 'object'
+		and pg_column_size(p_look) <= 1024
+		and (select count(*) from jsonb_object_keys(p_look)) <= 24
+		and not exists (
+			select 1 from jsonb_each(p_look) as e(k, v)
+			where e.k not in ('v', 'base', 'skin', 'hs', 'color', 'scarf', 'glasses', 'beard', 'ex', 'top', 'bottom', 'layer',
+				'layerColor', 'hat', 'hatColor', 'ears', 'necklace', 'prop', 'pose')
+				or not (
+					(jsonb_typeof(e.v) = 'number' and (e.v #>> '{}') ~ '^[0-9]{1,2}$' and (e.v #>> '{}')::int <= 63)
+					or (jsonb_typeof(e.v) = 'string' and (e.v #>> '{}') ~ '^[a-z0-9]{1,16}$')
+				)
+		);
+$$;
+
+-- A Full Stack card, checked the same way: an object of the share link's
+-- keys, every piece of text short, at most 2 KB. Never the answers.
+create or replace function public.sq_card_ok(p_card jsonb)
+returns boolean language sql immutable set search_path = public as $$
+	select jsonb_typeof(p_card) = 'object'
+		and pg_column_size(p_card) <= 2048
+		and not exists (select 1 from jsonb_object_keys(p_card) as k where k not in ('v', 'n', 'k', 'l', 'e', 'w', 'p', 'b', 'a'))
+		and not exists (select 1 from jsonb_path_query(p_card, 'strict $.**') as x where jsonb_typeof(x) = 'string' and char_length(x #>> '{}') > 40);
+$$;
+
+-- Tells the page this database has the Side Quests setup.
+create or replace function public.sq_version()
+returns int language sql immutable set search_path = public as $$
+	select 1;
+$$;
+
+-- Saves a player's person, by their code. True if the code matched.
+create or replace function public.sq_save_look(p_code text, p_look jsonb)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+	if not sq_look_ok(p_look) then
+		raise exception 'That is not a look';
+	end if;
+	update rosedle_players set look = p_look, profile_at = now()
+	where code = upper(btrim(coalesce(p_code, '')));
+	return found;
+end $$;
+
+-- Changes a player's name, with the same rule as joining. True if the code matched.
+create or replace function public.sq_set_name(p_code text, p_name text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+	clean text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+begin
+	if char_length(clean) < 1 or char_length(clean) > 24 then
+		raise exception 'Name must be 1 to 24 characters';
+	end if;
+	update rosedle_players set name = clean, profile_at = now()
+	where code = upper(btrim(coalesce(p_code, '')));
+	return found;
+end $$;
+
+-- Shows or hides a player's Full Stack card on their profile. True if the code matched.
+create or replace function public.sq_share_card(p_code text, p_card jsonb)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+	if not sq_card_ok(p_card) then
+		raise exception 'That is not a card';
+	end if;
+	update rosedle_players set card = p_card, profile_at = now()
+	where code = upper(btrim(coalesce(p_code, '')));
+	return found;
+end $$;
+
+create or replace function public.sq_hide_card(p_code text)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+	update rosedle_players set card = null, profile_at = now()
+	where code = upper(btrim(coalesce(p_code, '')));
+	return found;
+end $$;
+
+-- A public profile, by public id: name, person, the card if shown, and the
+-- Rosedle numbers. Never the code, never a guess. Null if no match.
+create or replace function public.sq_profile(p_pid text)
+returns jsonb language sql stable security definer set search_path = public as $$
+	select jsonb_build_object(
+		'pid', p.pid,
+		'name', p.name,
+		'look', p.look,
+		'card', p.card,
+		'played', rosedle_int(p.stats, 'played'),
+		'wins', rosedle_int(p.stats, 'wins'),
+		'streak', rosedle_int(p.stats, 'streak'),
+		'max_streak', rosedle_int(p.stats, 'maxStreak'),
+		'last_win', rosedle_int(p.stats, 'lastWin'),
+		'last_played', rosedle_int(p.stats, 'lastPlayed'),
+		'first_day', (select min(r.day) from rosedle_results r where r.code = p.code),
+		'on_board', rosedle_int(p.stats, 'played') > 0 or p.game ? 'day'
+	)
+	from rosedle_players p
+	where p.pid::text = lower(btrim(coalesce(p_pid, '')));
+$$;
+
 -- Start the history with everyone's latest finished game.
 do $$ declare r record; begin
 	for r in select code, game from public.rosedle_players loop
@@ -189,12 +306,19 @@ do $$ declare r record; begin
 end $$;
 
 revoke execute on function public.rosedle_join(text), public.rosedle_get(text), public.rosedle_save(text, jsonb, jsonb),
-	public.rosedle_board(), public.rosedle_history(int), public.rosedle_record(text, jsonb) from public;
-do $$ begin
+	public.rosedle_board(), public.rosedle_history(int), public.rosedle_record(text, jsonb),
+	public.sq_version(), public.sq_save_look(text, jsonb), public.sq_set_name(text, text), public.sq_share_card(text, jsonb),
+	public.sq_hide_card(text), public.sq_profile(text), public.sq_look_ok(jsonb), public.sq_card_ok(jsonb) from public;
+do $$
+declare
+	fns constant text := 'public.rosedle_join(text), public.rosedle_get(text), public.rosedle_save(text, jsonb, jsonb), public.rosedle_board(), '
+		|| 'public.rosedle_history(int), public.sq_version(), public.sq_save_look(text, jsonb), public.sq_set_name(text, text), '
+		|| 'public.sq_share_card(text, jsonb), public.sq_hide_card(text), public.sq_profile(text)';
+begin
 	if exists (select 1 from pg_roles where rolname = 'anon') then
-		execute 'grant execute on function public.rosedle_join(text), public.rosedle_get(text), public.rosedle_save(text, jsonb, jsonb), public.rosedle_board(), public.rosedle_history(int) to anon';
+		execute 'grant execute on function ' || fns || ' to anon';
 	end if;
 	if exists (select 1 from pg_roles where rolname = 'authenticated') then
-		execute 'grant execute on function public.rosedle_join(text), public.rosedle_get(text), public.rosedle_save(text, jsonb, jsonb), public.rosedle_board(), public.rosedle_history(int) to authenticated';
+		execute 'grant execute on function ' || fns || ' to authenticated';
 	end if;
 end $$;
