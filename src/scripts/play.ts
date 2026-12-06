@@ -24,7 +24,7 @@ import { PROFILE as P } from '../data/profile';
 import { LAUNCH_DATE, ROSEDLE } from '../data/rosedle';
 import { STARTERS } from '../upstream/starters';
 import { choicesOf, clean, describe, isDeep, loadBuilder, paintPeople, personSlot, personSVG, setSlotLook, tidy, type Crop, type Look, type Row } from './avatar';
-import { readCard, type CardView, type FullStackWords } from './fullstack-card';
+import { readCard, sameCard, type CardView, type FullStackWords } from './fullstack-card';
 import { onPage } from './page';
 import * as profile from './profile';
 import type { Me, PublicProfile } from './profile';
@@ -235,6 +235,8 @@ onPage((signal) => {
 		}
 		if (signal.aborted) return;
 		if (current === 'home') renderHome();
+		// Your own profile opened before the board gave you a public id: open it properly now.
+		else if (location.hash === '#me' && me?.pid) route();
 		else if (current === 'profile' && me?.pid && profileFor === me.pid) setSlotLook(profPerson, me.look, personOf(me.name, me.look));
 	}
 
@@ -619,7 +621,7 @@ onPage((signal) => {
 		showCard(theirs);
 		$('[data-sq-card]').hidden = !(theirs || canSwitch || nudge);
 		// Shown already, but the card on this phone has changed since (a new look): bring the profile up to date.
-		if (canSwitch && theirs && me && JSON.stringify(theirs.card) !== JSON.stringify(myCard!.card)) {
+		if (canSwitch && theirs && me && !sameCard(theirs.card, myCard!.card)) {
 			void profile
 				.shareCard(me.code, myCard!.card)
 				.then((ok) => ok && showCard(myCard))
@@ -658,7 +660,12 @@ onPage((signal) => {
 		const n = (k: string) => (typeof s[k] === 'number' ? (s[k] as number) : 0);
 		fillProfile({ name: me.name, look: me.look, played: n('played'), wins: n('wins'), streak: n('streak'), max_streak: n('maxStreak'), last_win: n('lastWin') }, true);
 		$('[data-sq-profile-badges]').hidden = true;
-		$('[data-sq-card]').hidden = true;
+		// No public id yet, so no card from the board: only the nudge, if it applies.
+		const nudge = !myCard && profile.hasFullStack();
+		$('[data-sq-card-own]').hidden = true;
+		$('[data-sq-card-box]').hidden = true;
+		$('[data-sq-card-nudge]').hidden = !nudge;
+		$('[data-sq-card]').hidden = !nudge;
 		msg('[data-sq-profile-msg]', '');
 	}
 

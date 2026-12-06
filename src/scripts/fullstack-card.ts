@@ -13,6 +13,7 @@ export interface FullStackWords {
 	layers: Record<string, string>;
 	big5: Record<string, string>;
 	big5Order: string[];
+	enneagram: Record<string, string>;
 	tasteWords: string[];
 	palettes: string[];
 }
@@ -30,6 +31,13 @@ const arr = Array.isArray;
 
 // The same link the quiz makes: the card as JSON, in URL-safe base64.
 const b64 = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// Whether two cards are the same. The database keeps a card's keys in its
+// own order, so they're compared with their keys sorted.
+export function sameCard(a: unknown, b: unknown) {
+	const c = (x: unknown) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Record<string, unknown>)[k]])) : v));
+	return c(a) === c(b);
+}
 
 export function readCard(raw: unknown, W: FullStackWords): CardView | null {
 	if (!raw || typeof raw !== 'object' || arr(raw)) return null;
@@ -56,7 +64,8 @@ export function readCard(raw: unknown, W: FullStackWords): CardView | null {
 	if (styles.length !== (kind === 'mixed' ? 0 : kind === 'blend' ? 2 : 1)) return null;
 	const tied = kind === 'blend' && p[2] === 1;
 	const adj = kind === 'single' || kind === 'leans' || (kind === 'blend' && !tied) ? W.adjectives[styles[0]] ?? '' : '';
-	const key = adj && top ? `${adj} ${top}` : '';
+	// The quiz's own one-liner: "Driven Builder", or just "Builder" without an adjective.
+	const key = top ? (adj ? `${adj} ${top}` : top) : '';
 	const title = top ? (adj ? `The ${adj} ${top}` : `The ${top}`) : `The ${tops.join(' and ')}`;
 	const bt = (b[0] as string) || (b[1] as string);
 
@@ -66,7 +75,7 @@ export function readCard(raw: unknown, W: FullStackWords): CardView | null {
 	rows.push([L.work, top || tops.join(', ')]);
 	if (adj) rows.push([L.pressure, adj]);
 	rows.push([L.letters, d.l.replace(/\?/g, '')]);
-	rows.push([L.enneagram, (e as number[]).join(' and ')]);
+	rows.push([L.enneagram, (e as number[]).map((t) => `${t} ${W.enneagram[String(t)] ?? ''}`.trim()).join(' and ')]);
 	if (bt && W.big5[bt]) rows.push([L.big5, W.big5[bt]]);
 	if ((a[0] as string[]).length) rows.push([L.aesthetic, (a[0] as string[]).join(', ')]);
 	return { title, line: key ? W.characters[key] ?? '' : '', rows, link: `/personality/#s=${b64(JSON.stringify(card))}`, card };

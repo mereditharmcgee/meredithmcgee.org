@@ -37,6 +37,7 @@ const FS_WORDS = {
 	layers: fullstack.LAYER_NAMES,
 	big5: Object.fromEntries(Object.entries(fullstack.BIG5).map(([k, v]) => [k, v[0]])),
 	big5Order: fullstack.BIG5_ORDER,
+	enneagram: Object.fromEntries(Object.entries(fullstack.ENN).map(([k, v]) => [k, (v as string[])[0]])),
 	tasteWords: Object.keys(fullstack.AES.find((q) => q.kind === 'words')?.words ?? {}),
 	palettes: Object.keys((fullstack.AES[0] as { palettes?: object }).palettes ?? {}),
 };
