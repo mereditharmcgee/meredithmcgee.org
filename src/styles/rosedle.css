@@ -295,3 +295,8 @@
 .rd-rec-heads { display: inline-flex; }
 .rd-rec-heads .rd-head { width: 26px; height: 26px; margin-right: -4px; }
 .rd-profile-link { align-self: flex-start; }
+
+/* Inside the Side Quests app the home link goes back to Side Quests, as words
+   on every screen size, since an app has no back button. */
+.rd-home[data-sq] img { display: none; }
+.rd-home[data-sq] .rd-home-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; max-width: 6.5em; font-family: var(--font-body); font-variation-settings: normal; font-weight: 700; font-size: 15px; line-height: 1.15; white-space: normal; }

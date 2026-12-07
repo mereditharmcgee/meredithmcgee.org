@@ -1155,6 +1155,23 @@ onPage((signal) => {
 		{ signal },
 	);
 
+	// Inside the Side Quests app (it marks this session when it opens), the
+	// home link goes back to Side Quests, since an app has no back button.
+	if (inApp()) {
+		let sq = false;
+		try {
+			sq = sessionStorage.getItem('sq-in-app-1') === '1';
+		} catch {
+			// No session storage: leave the link as it is.
+		}
+		const home = document.querySelector<HTMLAnchorElement>('[data-home]');
+		if (sq && home) {
+			home.href = '/play/';
+			home.dataset.sq = '';
+			home.querySelector('.rd-home-name')!.textContent = `← ${home.dataset.sqLabel ?? ''}`;
+		}
+	}
+
 	startDay();
 	if (game.status !== 'playing') finish(false);
 	else if (!read(GAME_KEY) && !read(STATS_KEY)) later(openHelp, 300);

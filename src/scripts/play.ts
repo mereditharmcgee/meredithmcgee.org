@@ -59,7 +59,23 @@ const STARTS = STARTERS.filter((s) => s.name.trim()).map((s) => ({ id: s.id, nam
 
 const personOf = (name: string, look: Look) => fill(P.personOf, { name, desc: describe(look) });
 
+// The home-screen app's offline helper (public/play/sw.js). It only looks
+// after /play/. Registering it is harmless in a normal browser tab.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/play/sw.js', { scope: '/play/' }).catch(() => {});
+
+// Whether the page is running as a home-screen app.
+const inApp = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
 onPage((signal) => {
+	// Inside the app, mark this session as the Side Quests app, so Rosedle and
+	// The Full Stack know to show their way back here (an app has no back button).
+	if (inApp()) {
+		try {
+			sessionStorage.setItem('sq-in-app-1', '1');
+		} catch {
+			// No session storage: the back links just don't show.
+		}
+	}
 	const found = document.querySelector<HTMLElement>('[data-sq]');
 	if (!found || !syncOn) return;
 	const root: HTMLElement = found;
@@ -156,8 +172,33 @@ onPage((signal) => {
 		return theirs?.day === t ? theirs : mine?.day === t ? mine : null;
 	}
 
+	// Inside the app for the first time, signed out: ask for a code, since on
+	// iPhone the app keeps its own saves. Answered once.
+	const welcome = $('[data-sq-welcome]');
+	const welcomed = () => {
+		try {
+			return localStorage.getItem('sq-app-1') !== null;
+		} catch {
+			return true;
+		}
+	};
+	$('[data-sq-welcome-no]').addEventListener(
+		'click',
+		() => {
+			try {
+				localStorage.setItem('sq-app-1', '1');
+			} catch {
+				// Can't remember the answer; it just shows again next time.
+			}
+			welcome.hidden = true;
+		},
+		{ signal },
+	);
+	$('[data-sq-install]').hidden = inApp();
+
 	function renderHome() {
 		const signedIn = Boolean(me) && on !== 'off';
+		welcome.hidden = !(inApp() && !me && on === 'on' && !welcomed());
 		$('[data-sq-out]').hidden = signedIn;
 		$('[data-sq-in]').hidden = !signedIn;
 		$('[data-sq-make]').hidden = signedIn || on !== 'on';
