@@ -545,6 +545,8 @@ button.wl{min-height:44px;padding:0 4px}
 .sqswitch:disabled{opacity:.5;cursor:default}
 .sqcard .small{max-width:24em}
 .sqcard .small:empty{display:none}
+.sqback{display:inline-block;margin:10px 16px 0;padding:6px 0;color:var(--brand);font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:4px}
+.sqback[hidden]{display:none}
 .lk-sq{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding:12px 14px;border-radius:var(--radius-md);background:var(--blue-100)}
 .lk-sq p{margin:0;font-size:16px;line-height:1.35}
 .lk-sq .lk-sq-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -855,6 +857,7 @@ button.wl{min-height:44px;padding:0 4px}
 <body>
 <div class="ground" id="ground" hidden></div>
 <header class="top" id="top" hidden><div class="top-in"><span class="mini" id="mini" aria-hidden="true"></span><div class="prog"><p class="plab" id="plab"></p><div class="pbar" id="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="49" aria-valuenow="0"><i class="pfill" id="pfill"></i></div></div></div></header>
+<a class="sqback" id="sqback" href="/play/" hidden></a>
 <main id="app"><div class="start"><h1>The Full Stack</h1><noscript><p class="lead">This page needs JavaScript turned on.</p></noscript></div></main>
 <script>
 window.__fsError='Something went wrong. Please reload the page.';
@@ -1179,6 +1182,9 @@ function sqMe(){
  const r=readJSON('rosedle-sync-2');
  if(r&&isSqCode(r.code)&&!(mine&&mine.out===r.code))return{code:r.code,face:{}};
  return null}
+// inside the Side Quests home-screen app (it marks the session when it opens) there is no back button, so a link goes back
+(function(){try{const inApp=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ if(inApp&&sessionStorage.getItem('sq-in-app-1')==='1'){const a=document.getElementById('sqback');if(a){a.textContent='\u2190 '+D.PROFILE.back;a.hidden=false}}}catch(e){}})();
 function sqCall(fn,args){
  const h={'Content-Type':'application/json',apikey:SQ.key};
  if(SQ.key.indexOf('eyJ')===0)h.Authorization='Bearer '+SQ.key;

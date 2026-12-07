@@ -139,3 +139,11 @@
 @media (prefers-reduced-motion: reduce) {
 	.sq-track, .sq-track::after { transition: none; }
 }
+
+/* The home-screen app: the install steps (hidden inside the app) and the
+   first-time welcome inside it. */
+.sq-install { display: flex; flex-direction: column; gap: 6px; max-width: 40rem; margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); }
+.sq-install p { margin: 0; }
+@media (display-mode: standalone) { .sq-install { display: none; } }
+.sq-welcome { display: flex; flex-direction: column; gap: 10px; max-width: 40rem; margin-bottom: 28px; }
+.sq-welcome p { margin: 0; }

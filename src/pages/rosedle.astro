@@ -32,7 +32,7 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 	</head>
 	<body class="rd-page">
 		<header class="wrap rd-top">
-			<a class="rd-home" href="/"><img src={MM_AVATAR} alt="" width="32" height="32" /><span class="rd-home-name">{SITE_TITLE}</span></a>
+			<a class="rd-home" href="/" data-home data-sq-label={R.app.backToSideQuests}><img src={MM_AVATAR} alt="" width="32" height="32" /><span class="rd-home-name">{SITE_TITLE}</span></a>
 			<h1 class="rd-title">{R.name}</h1>
 			<div class="rd-tools">
 				<button class="rd-icon" type="button" data-open="rd-help" aria-label={R.help.heading}>
@@ -110,6 +110,7 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 				<h3 class="label">{R.app.installHeading}</h3>
 				<p>{R.app.iphone}</p>
 				<p>{R.app.android}</p>
+				<p><a class="textlink" href="/play/">{R.app.openSideQuests}</a></p>
 				<p class="caption">{R.app.note}</p>
 			</section>
 			<p class="caption">{R.help.outro}</p>

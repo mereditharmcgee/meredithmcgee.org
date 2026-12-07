@@ -203,9 +203,13 @@ export const ROSEDLE = {
 	// The home-screen app.
 	app: {
 		installHeading: 'Make it an app',
-		iphone: 'On iPhone, open this page in Safari, tap the Share button, then Add to Home Screen.',
-		android: 'On Android, tap the three dots in Chrome, then Add to Home screen or Install app.',
+		// Rosedle is now inside the Side Quests app, so these point there. Placeholders for Meredith to rewrite.
+		iphone: 'Rosedle lives in the Side Quests app now, with The Full Stack and your person. Open Side Quests, then add it to your home screen from there.',
+		android: 'Already have the Rosedle app? It keeps working.',
+		openSideQuests: 'Open Side Quests',
 		note: 'On iPhone the app keeps its own saves, so if you’re on the family board, enter your code in the app to bring your streak along.',
+		// Inside the Side Quests app, the home link at the top goes back to Side Quests and says this.
+		backToSideQuests: 'Side Quests',
 		welcome: 'Playing in the app for the first time? Bring your streak along with your family board code.',
 		useCode: 'Use my code',
 		notNow: 'Not now',
