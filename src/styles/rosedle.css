@@ -182,6 +182,13 @@
 .rd-table td { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rd-table td[colspan] { text-align: left; white-space: normal; color: var(--muted); }
 .rd-table tr[data-me] { background: var(--raspberry-50); }
+/* On the narrowest phones the all-time table has five columns, so the
+   cells and heads sit a little closer together. */
+@media (max-width: 360px) {
+	.rd-table th, .rd-table td { padding-inline: 3px; }
+	.rd-table thead th { letter-spacing: .03em; }
+	.rd-table tbody th .rd-head { width: 24px; height: 24px; margin-right: 5px; }
+}
 .rd-you { font-weight: 400; font-size: 14px; color: var(--muted); }
 .rd-notyet { color: var(--muted); font-size: 14px; }
 .rd-code-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--linen); }
