@@ -18,7 +18,7 @@ const TRIES = 6;
 const LOSS = TRIES + 1;
 
 export type View = 'today' | 'week' | 'month' | 'all' | 'words';
-type AllSort = 'avg' | 'games' | 'win';
+type AllSort = 'avg' | 'points' | 'games' | 'win';
 type BadgeKey = keyof typeof F.badges;
 
 interface Result { guesses: number; won: boolean }
@@ -49,12 +49,16 @@ export const monthStartOf = (day: number) => day - (dateOf(day).getUTCDate() - 1
 const shortDate = (day: number) => dateOf(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const monthName = (day: number) => dateOf(day).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 
+// All the guesses behind a player's wins, from the running totals.
+const winGuessesOf = (r: BoardRow) => (typeof r.win_guesses === 'number' ? r.win_guesses : (r.dist ?? []).reduce((s, n, i) => s + n * (i + 1), 0));
 // All-time average guesses per game, from the running totals.
 export function avgOf(r: BoardRow) {
 	if (r.played <= 0) return Infinity;
-	const winGuesses = typeof r.win_guesses === 'number' ? r.win_guesses : (r.dist ?? []).reduce((s, n, i) => s + n * (i + 1), 0);
-	return (winGuesses + LOSS * Math.max(0, r.played - r.wins)) / r.played;
+	return (winGuessesOf(r) + LOSS * Math.max(0, r.played - r.wins)) / r.played;
 }
+// All-time points, scored the same way as the week and month: each win is
+// worth LOSS minus its guesses, and a loss is worth nothing.
+export const allPointsOf = (r: BoardRow) => (r.wins > 0 ? Math.max(0, LOSS * r.wins - winGuessesOf(r)) : 0);
 const winPctOf = (r: BoardRow) => (r.played ? Math.min(100, Math.round((r.wins / r.played) * 100)) : 0);
 const streakOf = (r: BoardRow, today: number) => (r.last_win >= today - 1 ? r.streak : 0);
 const avgText = (r: BoardRow) => (r.played > 0 ? two(avgOf(r)) : F.notYet);
@@ -434,6 +438,7 @@ export class FamilyBoard {
 		const min = F.minGames;
 		const metric: Record<AllSort, (r: BoardRow) => number> = {
 			avg: (r) => avgOf(r),
+			points: (r) => -allPointsOf(r),
 			games: (r) => -r.played,
 			win: (r) => -winPctOf(r),
 		};
@@ -452,12 +457,12 @@ export class FamilyBoard {
 				name: r.name,
 				rank: ranked ? rank : null,
 				muted: !ranked,
-				cells: [{ text: avgText(r), muted: r.played === 0 }, { text: String(r.played) }, { text: String(winPctOf(r)) }],
+				cells: [{ text: avgText(r), muted: r.played === 0 }, { text: String(allPointsOf(r)) }, { text: String(r.played) }, { text: String(winPctOf(r)) }],
 			};
 		});
 		const C = F.columns;
 		return [
-			this.table([C.name, { text: C.avg, sort: 'avg' }, { text: C.games, sort: 'games' }, { text: C.winPct, sort: 'win' }], lines),
+			this.table([C.name, { text: C.avg, sort: 'avg' }, { text: C.points, sort: 'points' }, { text: C.games, sort: 'games' }, { text: C.winPct, sort: 'win' }], lines),
 			h('p', { class: 'caption' }, fill(F.allNote, { n: min })),
 			this.records(),
 		];
