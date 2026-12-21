@@ -210,7 +210,7 @@ export const ROSEDLE = {
 		note: 'On iPhone the app keeps its own saves, so if you’re on the family board, enter your code in the app to bring your streak along.',
 		// Inside the Side Quests app, the home link at the top goes back to Side Quests and says this.
 		backToSideQuests: 'Side Quests',
-		welcome: 'Playing in the app for the first time? Bring your streak along with your family board code.',
+		welcome: 'Playing in the app for the first time? Bring your streak along with your family board code. You’ll find it on the family board in Safari. Don’t make a new profile or you’ll end up with two.',
 		useCode: 'Use my code',
 		notNow: 'Not now',
 	},
