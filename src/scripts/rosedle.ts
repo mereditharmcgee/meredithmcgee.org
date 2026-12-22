@@ -141,9 +141,11 @@ function loadStats(): Stats {
 
 // Of two sets of stats for one player, the one with the most recent game,
 // or the most games if they last played the same day.
+// The copy with more games wins, so a phone that started fresh can't wipe
+// out a longer history when it signs in with an older code.
 function pickStats(mine: Stats, theirs: Stats) {
-	if (theirs.lastPlayed !== mine.lastPlayed) return theirs.lastPlayed > mine.lastPlayed ? theirs : mine;
-	return theirs.played > mine.played ? theirs : mine;
+	if (theirs.played !== mine.played) return theirs.played > mine.played ? theirs : mine;
+	return theirs.lastPlayed > mine.lastPlayed ? theirs : mine;
 }
 
 // Whether board a is further along than board b: finished beats unfinished,
