@@ -48,6 +48,7 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 			<p class="rd-num" data-num></p>
 			<div class="rd-practice rd-welcome" data-app-welcome hidden>
 				<p>{R.app.welcome}</p>
+				<button class="rd-linkbtn" type="button" data-app-paste hidden>{F.pasteCode}</button>
 				<button class="rd-linkbtn" type="button" data-app-code>{R.app.useCode}</button>
 				<button class="rd-linkbtn" type="button" data-app-dismiss>{R.app.notNow}</button>
 			</div>
@@ -169,15 +170,27 @@ const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 								<button class="btn solid" type="submit">{F.join}</button>
 							</div>
 						</form>
+						<div class="rd-practice rd-ask" data-same role="status" hidden>
+							<p data-same-text></p>
+							<button class="rd-linkbtn" type="button" data-same-yes>{F.sameYes}</button>
+							<button class="rd-linkbtn" type="button" data-same-no></button>
+						</div>
 						<form class="rd-form" data-code-form>
 							<label for="rd-code">{F.haveCode}</label>
 							<div class="rd-form-row">
 								<input id="rd-code" name="code" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC-123" required />
 								<button class="btn" type="submit">{F.useCode}</button>
 							</div>
+							<button class="rd-linkbtn" type="button" data-paste-code hidden>{F.pasteCode}</button>
 						</form>
 					</div>
 					<div class="rd-panel" data-family-board hidden>
+						<div class="rd-practice rd-ask" data-double hidden>
+							<p data-double-text></p>
+							<button class="rd-linkbtn" type="button" data-double-yes>{F.doubleYes}</button>
+							<button class="rd-linkbtn" type="button" data-double-no>{F.doubleNo}</button>
+						</div>
+						<p class="rd-together" data-together hidden></p>
 						<p class="caption rd-totals" data-totals hidden></p>
 						<div class="rd-views" role="group" aria-label={F.viewsLabel} data-views hidden>
 							{(['today', 'week', 'month', 'all', 'words'] as const).map((v) => (

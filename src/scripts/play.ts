@@ -28,8 +28,9 @@ import { readCard, sameCard, type CardView, type FullStackWords } from './fullst
 import { onPage } from './page';
 import * as profile from './profile';
 import type { Me, PublicProfile } from './profile';
-import { badgesOf, champions } from './rosedle-board';
-import { syncOn, type BoardRow, type HistoryRow, type Remote } from './rosedle-sync';
+import { badgesOf, champions, paintFamilyStreak } from './rosedle-board';
+import { sync, syncOn, type BoardRow, type HistoryRow, type Remote } from './rosedle-sync';
+import { alreadyHere, canPaste, codesHere, findDouble, pasteCode, type Double } from './sign-in';
 
 const fill = (text: string, vals: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vals ? String(vals[k]) : m));
 
@@ -247,6 +248,9 @@ onPage((signal) => {
 		);
 		const n = players.filter(done).length;
 		$('[data-sq-today-line]').textContent = n ? fill(P.todayLine, { played: n, players: players.length, day: t }) : fill(P.todayNone, { day: t });
+		const together = $('[data-sq-together]');
+		together.hidden = !boardData?.history;
+		if (boardData?.history) paintFamilyStreak(together, boardData.history, t);
 	}
 
 	async function loadHome() {
@@ -263,9 +267,12 @@ onPage((signal) => {
 			const r = await profile.refresh(me);
 			if (signal.aborted) return;
 			if (!r) {
-				// The code no longer matches anyone.
+				// The code no longer matches anyone. If it was combined into
+				// another profile that Rosedle has here, carry on with that one.
 				profile.signOut(me.code);
-				me = null;
+				me = profile.readMe();
+				remote = null;
+				if (me) return void refreshMe();
 			} else {
 				me = r.me;
 				remote = r.remote;
@@ -283,39 +290,121 @@ onPage((signal) => {
 
 	// ---------- making a profile ----------
 	let draftName = '';
+	const F = ROSEDLE.family;
+	const gamesText = (n: number) => (n === 1 ? F.gamesOne : fill(F.gamesMany, { n }));
+	const sameBox = $('[data-sq-same]');
+	const nameInput = $<HTMLInputElement>('#sq-name-in');
+	const codeInput = $<HTMLInputElement>('#sq-code-in');
+	function startMaker() {
+		const name = nameInput.value.replace(/\s+/g, ' ').trim();
+		sameBox.hidden = true;
+		if (!name) return;
+		draftName = name;
+		location.hash = '#maker';
+	}
+	// If that first name is already on the Rosedle board, ask before making a
+	// second profile for the same person.
 	$('[data-sq-name-form]').addEventListener(
-		'submit',
-		(e) => {
-			e.preventDefault();
-			const input = (e.currentTarget as HTMLFormElement).querySelector('input')!;
-			const name = input.value.replace(/\s+/g, ' ').trim();
-			if (!name) return;
-			draftName = name;
-			location.hash = '#maker';
-		},
-		{ signal },
-	);
-	$('[data-sq-code-form]').addEventListener(
 		'submit',
 		async (e) => {
 			e.preventDefault();
-			const form = e.currentTarget as HTMLFormElement;
-			const input = form.querySelector('input')!;
-			const btn = form.querySelector('button')!;
+			const name = nameInput.value.replace(/\s+/g, ' ').trim();
+			if (!name) return;
+			const btn = (e.currentTarget as HTMLFormElement).querySelector('button')!;
 			btn.disabled = true;
 			msg('[data-sq-join-msg]', P.checking);
+			const here = await alreadyHere(name);
+			btn.disabled = false;
+			msg('[data-sq-join-msg]', '');
+			if (signal.aborted) return;
+			if (!here.length) return startMaker();
+			$('[data-sq-same-text]').textContent = fill(F.same, { name: here[0].name, games: gamesText(here[0].played) });
+			$('[data-sq-same-no]').textContent = fill(F.sameNo, { name });
+			sameBox.hidden = false;
+		},
+		{ signal },
+	);
+	nameInput.addEventListener('input', () => (sameBox.hidden = true), { signal });
+	$('[data-sq-same-no]').addEventListener('click', startMaker, { signal });
+	$('[data-sq-same-yes]').addEventListener(
+		'click',
+		() => {
+			sameBox.hidden = true;
+			msg('[data-sq-join-msg]', F.sameHelp);
+			codeInput.focus();
+		},
+		{ signal },
+	);
+
+	// Signing in with a code, typed or pasted. note is where to say how it went.
+	async function enterCode(raw: string, note: string) {
+		const btns = root.querySelectorAll<HTMLButtonElement>('[data-sq-code-form] button, [data-sq-welcome-paste]');
+		const codes = codesHere();
+		btns.forEach((b) => (b.disabled = true));
+		msg(note, P.checking);
+		try {
+			const found = await profile.signIn(raw);
+			if (!found) return msg(note, P.badCode);
+			me = found;
+			codeInput.value = '';
+			msg(note, '');
+			if (location.hash && location.hash !== '#') location.hash = '#';
+			else renderHome();
+			askDouble(await findDouble(codes, found));
+			void refreshMe();
+		} catch {
+			msg(note, P.joinFailed);
+		} finally {
+			btns.forEach((b) => (b.disabled = false));
+		}
+	}
+	$('[data-sq-code-form]').addEventListener(
+		'submit',
+		(e) => {
+			e.preventDefault();
+			void enterCode(codeInput.value, '[data-sq-join-msg]');
+		},
+		{ signal },
+	);
+	for (const [sel, note] of [
+		['[data-sq-paste]', '[data-sq-join-msg]'],
+		['[data-sq-welcome-paste]', '[data-sq-msg]'],
+	]) {
+		const btn = $<HTMLButtonElement>(sel);
+		btn.hidden = !canPaste();
+		btn.addEventListener(
+			'click',
+			async () => {
+				const code = await pasteCode();
+				if (code) return enterCode(code, note);
+				msg(note, F.pasteNone);
+			},
+			{ signal },
+		);
+	}
+
+	// A second profile this phone was using under the same name: offer to
+	// combine it into the one just signed in to.
+	let double: Double | null = null;
+	function askDouble(d: Double | null) {
+		double = d;
+		$('[data-sq-double]').hidden = !d;
+		if (d) $('[data-sq-double-text]').textContent = fill(F.double, { name: d.name, games: gamesText(d.played) });
+	}
+	$('[data-sq-double-no]').addEventListener('click', () => askDouble(null), { signal });
+	$('[data-sq-double-yes]').addEventListener(
+		'click',
+		async () => {
+			if (!me || !double) return;
+			const from = double.code;
+			askDouble(null);
+			msg('[data-sq-msg]', P.checking);
 			try {
-				const found = await profile.signIn(input.value);
-				if (!found) return msg('[data-sq-join-msg]', P.badCode);
-				me = found;
-				input.value = '';
-				msg('[data-sq-join-msg]', '');
-				location.hash = '#';
-				void refreshMe();
+				const done = await sync.combine(from, me.code);
+				await refreshMe();
+				msg('[data-sq-msg]', done ? F.doubleDone : F.doubleFailed);
 			} catch {
-				msg('[data-sq-join-msg]', P.joinFailed);
-			} finally {
-				btn.disabled = false;
+				msg('[data-sq-msg]', F.doubleFailed);
 			}
 		},
 		{ signal },
@@ -790,6 +879,7 @@ onPage((signal) => {
 			profile.signOut(code);
 			me = null;
 			remote = null;
+			askDouble(null);
 			location.hash = '#';
 			msg('[data-sq-msg]', fill(P.signedOut, { code }));
 		},

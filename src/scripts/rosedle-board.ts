@@ -10,6 +10,8 @@
 // saving it.
 import { LAUNCH_DATE, ROSEDLE } from '../data/rosedle';
 import { paintPeople, personSlot } from './avatar';
+import { pointsChart, type ChartLine } from './rosedle-chart';
+import { shareText } from './share-text';
 import type { BoardRow, HistoryRow } from './rosedle-sync';
 
 const F = ROSEDLE.family;
@@ -111,6 +113,35 @@ export function headToHead(history: HistoryRow[], a: string, b: string) {
 	return { n: w + l + t, w, l, t };
 }
 
+// The family streak: days in a row with at least min people finishing. Today
+// counts once enough have played, and until then doesn't break the run.
+export function familyStreak(history: HistoryRow[], today: number, min: number) {
+	const count = new Map<number, number>();
+	for (const h of history) count.set(h.day, (count.get(h.day) ?? 0) + 1);
+	const played = count.get(today) ?? 0;
+	let days = 0;
+	for (let d = played >= min ? today : today - 1; d >= 1 && (count.get(d) ?? 0) >= min; d--) days++;
+	return { days, left: Math.max(0, min - played) };
+}
+// Writes it into an element: the streak, then a smaller line about today.
+export function paintFamilyStreak(el: HTMLElement, history: HistoryRow[], today: number) {
+	const T = F.together;
+	const { days, left } = familyStreak(history, today, T.min);
+	el.replaceChildren(h('strong', {}, fill(!days ? T.none : days === 1 ? T.lineOne : T.line, { n: days })), h('span', { class: 'caption' }, fill(left ? T.rule : T.done, { min: T.min, left })));
+}
+
+// The first full week the history covers: the first Monday with at least
+// three people's results already being saved. Earlier weeks would only be
+// partly there, and would look like everyone had a bad one.
+export function firstFullWeek(history: HistoryRow[]) {
+	const count = new Map<number, number>();
+	for (const h of history) count.set(h.day, (count.get(h.day) ?? 0) + 1);
+	const from = Math.min(...[...count].filter(([, n]) => n >= 3).map(([d]) => d));
+	if (!Number.isFinite(from)) return null;
+	const monday = weekStartOf(from);
+	return monday === from ? from : monday + 7;
+}
+
 // Calendar weeks, Monday to Sunday, where the player won all seven days.
 export function perfectWeeks(history: HistoryRow[], pid: string) {
 	const won = new Set(history.filter((h) => h.pid === pid && h.won).map((h) => h.day));
@@ -179,6 +210,9 @@ export class FamilyBoard {
 	private view: View = 'today';
 	private sort: AllSort = 'avg';
 	private card: string | null = null;
+	// The points chart: each week or a running total, and who you're next to.
+	private chartMode: 'weeks' | 'total' = 'weeks';
+	private rival: string | null = null;
 	private players: BoardRow[] = [];
 	private history: HistoryRow[] | null = null;
 	// Every finished week's and month's winners, newest first, worked out on each draw.
@@ -189,6 +223,16 @@ export class FamilyBoard {
 	constructor(private o: Options) {
 		this.out = o.el.querySelector<HTMLElement>('[data-board-view]')!;
 		o.el.addEventListener('click', (e) => this.click(e), { signal: o.signal });
+		o.el.addEventListener(
+			'change',
+			(e) => {
+				const pick = (e.target as Element).closest<HTMLSelectElement>('[data-rival]');
+				if (!pick) return;
+				this.rival = pick.value;
+				this.redrawChart('[data-rival]');
+			},
+			{ signal: o.signal },
+		);
 	}
 
 	// Everything needs the database's December 2026 setup: player ids, wins
@@ -205,8 +249,13 @@ export class FamilyBoard {
 	}
 
 	private click(e: Event) {
-		const t = (e.target as Element).closest<HTMLElement>('[data-view], [data-sort], [data-card], [data-back]');
+		const t = (e.target as Element).closest<HTMLElement>('[data-view], [data-sort], [data-card], [data-back], [data-mode], [data-share-recap]');
 		if (!t || !this.o.el.contains(t)) return;
+		if (t.dataset.shareRecap !== undefined) return void this.shareRecap(t.closest<HTMLElement>('.rd-recap')!);
+		if (t.dataset.mode) {
+			this.chartMode = t.dataset.mode as 'weeks' | 'total';
+			return this.redrawChart(`[data-mode="${this.chartMode}"]`);
+		}
 		if (t.dataset.view) {
 			this.view = t.dataset.view as View;
 			this.card = null;
@@ -274,8 +323,11 @@ export class FamilyBoard {
 	private renderTotals(full: boolean) {
 		const el = this.o.el.querySelector<HTMLElement>('[data-totals]')!;
 		el.hidden = !full;
+		const together = this.o.el.querySelector<HTMLElement>('[data-together]');
+		if (together) together.hidden = !full;
 		if (!full) return;
 		const today = this.o.today();
+		if (together) paintFamilyStreak(together, this.history!, today);
 		const done = this.players.filter((r) => r.game_day === today && (r.game_status === 'won' || r.game_status === 'lost')).length;
 		const games = this.players.reduce((s, r) => s + r.played, 0);
 		const total = this.players.reduce((s, r) => s + (r.played > 0 ? avgOf(r) * r.played : 0), 0);
@@ -341,6 +393,9 @@ export class FamilyBoard {
 			});
 		const C = F.columns;
 		const parts: Node[] = [this.table([C.name, C.today, C.streak, C.winPct], lines)];
+		// Mondays open with last week's recap.
+		const recap = full && weekStartOf(today) === today ? this.recap() : null;
+		if (recap) parts.unshift(recap);
 		if (full && today > 1) parts.push(this.yesterday(today - 1));
 		return parts;
 	}
@@ -398,6 +453,8 @@ export class FamilyBoard {
 		const label = kind === 'week' ? fill(F.weekLabel, { date: shortDate(start) }) : monthName(today);
 		const table = standings(history, Math.max(1, start), today);
 		const parts: Node[] = [h('h3', { class: 'label' }, label)];
+		const recap = kind === 'week' ? this.recap() : null;
+		if (recap) parts.unshift(recap);
 		if (!table.length) parts.push(h('p', { class: 'caption' }, F.periodEmpty));
 		else {
 			let rank = 0;
@@ -411,13 +468,15 @@ export class FamilyBoard {
 			parts.push(this.table([C.name, C.points, C.days, C.avg], lines));
 		}
 		parts.push(h('p', { class: 'caption' }, kind === 'week' ? F.pointsNote : F.monthNote));
+		if (kind === 'week') parts.push(this.chartBox(null));
 
 		// Last week's or last month's winner, then every earlier winner.
 		const champs = kind === 'week' ? this.weekChamps : this.monthChamps;
 		const icon = F.trophies[kind];
 		let earlier = champs;
 		if (champs[0] && champs[0].end === start - 1) {
-			parts.push(h('p', { class: 'rd-lastwin' }, `${icon} `, fill(kind === 'week' ? F.lastWeek : F.lastMonth, { names: this.names(champs[0].pids), points: champs[0].points })));
+			// The recap already names last week's winner.
+			if (!recap) parts.push(h('p', { class: 'rd-lastwin' }, `${icon} `, fill(kind === 'week' ? F.lastWeek : F.lastMonth, { names: this.names(champs[0].pids), points: champs[0].points })));
 			earlier = champs.slice(1);
 		}
 		if (earlier.length) {
@@ -432,6 +491,183 @@ export class FamilyBoard {
 			);
 		}
 		return parts;
+	}
+
+	// Last week, in a few lines. Null until there's a finished week to tell.
+	private recapLines(): { date: string; lines: string[] } | null {
+		const history = this.history!;
+		const today = this.o.today();
+		const end = weekStartOf(today) - 1;
+		const start = end - 6;
+		const champ = this.weekChamps[0];
+		if (!champ || champ.end !== end) return null;
+		const C = F.recap;
+		const table = standings(history, Math.max(1, start), end).filter((s) => this.nameOf(s.pid));
+		const next = table.find((s) => s.points < champ.points);
+		const seconds = next ? table.filter((s) => s.points === next.points).map((s) => s.pid) : [];
+		const lines = [
+			fill(C.winner, { names: this.together(champ.pids), points: champ.points }) + (next && next.points > 0 ? fill(C.second, { names: this.together(seconds), points: next.points }) : ''),
+		];
+		const longest = Math.max(0, ...this.players.map((r) => streakOf(r, today)));
+		if (longest >= 2) lines.push(fill(C.streak, { names: this.together(this.players.filter((r) => streakOf(r, today) === longest).map((r) => r.pid!)), n: longest }));
+		const days = Array.from({ length: 7 }, (_, i) => start + i)
+			.filter((d) => d >= 1)
+			.map((d) => ({ d, ...daySummary(history, d) }))
+			.filter((s) => s.played >= 3);
+		const word = (d: number) => this.o.wordFor(d).toUpperCase();
+		if (days.length >= 2) {
+			const hard = days.reduce((a, b) => (b.avg > a.avg ? b : a));
+			const easy = days.reduce((a, b) => (b.avg < a.avg ? b : a));
+			if (hard.avg > easy.avg) lines.push(fill(C.hardest, { word: word(hard.d), avg: two(hard.avg) }), fill(C.easiest, { word: word(easy.d), avg: two(easy.avg) }));
+		}
+		const wins = history.filter((x) => x.day >= start && x.day <= end && x.won && this.nameOf(x.pid));
+		const fewest = Math.min(...wins.map((x) => x.guesses));
+		if (wins.length && fewest <= 3) lines.push(fill(C.best, { n: fewest, names: this.together([...new Set(wins.filter((x) => x.guesses === fewest).map((x) => x.pid))]) }));
+		return { date: shortDate(start), lines };
+	}
+
+	// "Dot", "Dot and Bea", "Dot, Bea and Cal", in the order of the alphabet.
+	private together(pids: string[]) {
+		const all = pids.map((p) => this.nameOf(p)).filter(Boolean).sort((a, b) => a.localeCompare(b));
+		return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : (all[0] ?? '');
+	}
+
+	private recap(): HTMLElement | null {
+		const r = this.recapLines();
+		if (!r) return null;
+		const C = F.recap;
+		return h(
+			'section',
+			{ class: 'rd-recap' },
+			h('h3', { class: 'label' }, C.heading),
+			h('ul', {}, ...r.lines.map((t) => h('li', {}, t))),
+			h('button', { type: 'button', class: 'btn solid', 'data-share-recap': true }, C.share),
+			h('p', { class: 'caption', role: 'status', 'aria-live': 'polite' }),
+		);
+	}
+
+	private async shareRecap(box: HTMLElement) {
+		const r = this.recapLines();
+		if (!r) return;
+		const C = F.recap;
+		const text = `${fill(C.title, { date: r.date })}\n\n${r.lines.join('\n')}\n${ROSEDLE.share.url}`;
+		const did = await shareText(text);
+		if (this.o.signal.aborted) return;
+		const note = box.querySelector<HTMLElement>('[role="status"]')!;
+		note.textContent = did === 'copied' ? C.copied : did === 'failed' ? C.copyFailed : '';
+		if (did !== 'failed' || box.querySelector('textarea')) return;
+		const area = h('textarea', { class: 'rd-share-text', readonly: true, rows: '8', 'aria-label': C.heading }) as HTMLTextAreaElement;
+		area.value = text;
+		box.append(area);
+		area.select();
+	}
+
+	// Points across weeks: you, one other person, and everyone else behind.
+	// On a person's card the other person is fixed; on the Week board they're
+	// picked from a list. Before there's a full week, a line says so.
+	private chartBox(fixed: string | null): HTMLElement {
+		const C = F.chart;
+		const box = h('section', { class: 'rd-weeks', 'data-chart': fixed ?? '' }, h('h3', { class: 'label' }, C.heading));
+		const history = this.history!;
+		const today = this.o.today();
+		const first = firstFullWeek(history);
+		const me = this.o.me()?.pid;
+		const thisWeek = weekStartOf(today);
+		if (first === null || first >= thisWeek || !me) {
+			box.append(h('p', { class: 'caption' }, C.soon));
+			return box;
+		}
+
+		// Every week's points for everyone with a result since then.
+		const starts: number[] = [];
+		for (let w = first; w <= thisWeek; w += 7) starts.push(w);
+		const tables = starts.map((w) => new Map(standings(history, w, Math.min(w + 6, today)).map((s) => [s.pid, s.points] as const)));
+		const sum = (pid: string) => tables.reduce((t, m) => t + (m.get(pid) ?? 0), 0);
+		const people = [...new Set([me, ...tables.flatMap((m) => [...m.keys()])])].filter((p) => this.nameOf(p)).sort((a, b) => sum(b) - sum(a) || this.nameOf(a).localeCompare(this.nameOf(b)));
+		const others = people.filter((p) => p !== me);
+		// To begin with, you're next to whoever has the most points besides you.
+		const picked = fixed ?? (this.rival && others.includes(this.rival) ? this.rival : (others[0] ?? null));
+		const other = picked === me ? null : picked;
+		const name = other ? this.nameOf(other) : '';
+
+		const weekly = this.chartMode === 'weeks';
+		let lines: ChartLine[];
+		let ticks: { at: number; text: string }[];
+		let start: number;
+		let when: (at: number) => string;
+		if (weekly) {
+			// The latest eight weeks, so the dates always have room.
+			const from = Math.max(0, starts.length - 8);
+			lines = people.map((pid) => ({ pid, name: this.nameOf(pid), values: tables.slice(from).map((m) => m.get(pid) ?? 0) }));
+			const shown = starts.slice(from);
+			const every = Math.ceil(shown.length / 5);
+			ticks = shown.map((w, i) => ({ at: i, text: w === thisWeek ? C.thisWeek : shortDate(w) })).filter((t) => (shown.length - 1 - t.at) % every === 0);
+			start = shown.length - 2;
+			when = (at) => shortDate(shown[at]);
+		} else {
+			const by = new Map(people.map((pid) => [pid, Array<number>(today - first + 1).fill(0)] as const));
+			for (const x of history) if (x.day >= first && x.day <= today) by.get(x.pid)?.splice(x.day - first, 1, pointsOf(x));
+			lines = people.map((pid) => {
+				let t = 0;
+				return { pid, name: this.nameOf(pid), values: by.get(pid)!.map((v) => (t += v)) };
+			});
+			const every = Math.ceil(starts.length / 5);
+			ticks = starts.map((w) => ({ at: w - first, text: shortDate(w) })).filter((_, i) => (starts.length - 1 - i) % every === 0);
+			start = today - first;
+			when = (at) => shortDate(first + at);
+		}
+		const valueOf = (pid: string | null, at: number) => lines.find((l) => l.pid === pid)?.values[at] ?? 0;
+		const last = lines[0].values.length - 1;
+		const say = (at: number) => {
+			const text = weekly ? (at === last ? C.sayNow : C.sayWeek) : C.sayTotal;
+			// With nobody to compare with, the second half of the line goes.
+			return fill(other ? text : text.replace(/, \{name\}.*$/, ''), { when: when(at), mine: valueOf(me, at), name, theirs: valueOf(other, at) });
+		};
+
+		box.append(
+			h(
+				'div',
+				{ class: 'rd-views rd-modes', role: 'group', 'aria-label': C.modesLabel },
+				...(['weeks', 'total'] as const).map((m) => h('button', { type: 'button', 'data-mode': m, 'aria-pressed': String(m === this.chartMode) }, C.modes[m])),
+			),
+		);
+		if (!fixed && others.length > 1) {
+			const select = h('select', { id: 'rd-rival', 'data-rival': true }, ...others.map((pid) => h('option', { value: pid, selected: pid === other }, this.nameOf(pid))));
+			box.append(h('p', { class: 'rd-rival' }, h('label', { for: 'rd-rival' }, C.compare), select));
+		}
+		const key = (who: string, text: string) => h('li', { 'data-who': who }, h('span', { 'aria-hidden': 'true' }), text);
+		box.append(
+			pointsChart({ lines, ticks, open: weekly, start, label: fill(other ? C.label : C.label.replace(' and {name}', ''), { name }), say }, me, other),
+			h('ul', { class: 'rd-key-list' }, key('mine', C.you), other ? key('other', name) : null, people.length > (other ? 2 : 1) ? key('rest', C.rest) : null),
+		);
+
+		// The same numbers as a table: the last three full weeks and this one.
+		const cols = starts.slice(-4);
+		const from = starts.length - cols.length;
+		box.append(
+			h(
+				'details',
+				{ class: 'rd-numbers' },
+				h('summary', {}, C.table),
+				this.table(
+					[F.columns.name, ...cols.map((w) => (w === thisWeek ? C.thisWeek : shortDate(w)))],
+					people.map((pid): Line => ({ pid, name: this.nameOf(pid), cells: cols.map((_, i) => ({ text: String(tables[from + i].get(pid) ?? 0) })) })),
+				),
+			),
+		);
+		return box;
+	}
+
+	// Redraws only the chart, keeping the reader's place on the page.
+	private redrawChart(focus: string) {
+		const old = this.out.querySelector<HTMLElement>('[data-chart]');
+		if (!old) return;
+		const open = old.querySelector('details')?.open;
+		const next = this.chartBox(old.dataset.chart || null);
+		if (open) next.querySelector('details')!.open = true;
+		old.replaceWith(next);
+		if (this.people) paintPeople(next);
+		next.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
 	}
 
 	private allView(): Node[] {
@@ -621,6 +857,7 @@ export class FamilyBoard {
 				),
 			);
 		}
+		if (mePid && this.history!.some((x) => x.pid === pid)) parts.push(this.chartBox(pid));
 		return parts;
 	}
 }

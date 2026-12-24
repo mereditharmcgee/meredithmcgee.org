@@ -10,6 +10,8 @@ import { DAILY_ANSWERS } from '../data/rosedle-answers';
 import { onPage, reducedMotion } from './page';
 import { dateOf, daySummary, FamilyBoard } from './rosedle-board';
 import { cleanCode, sync, syncOn, type HistoryRow, type Remote } from './rosedle-sync';
+import { shareText } from './share-text';
+import { alreadyHere, canPaste, codesHere, findDouble, isCode, pasteCode, type Double } from './sign-in';
 
 const LENGTH = 5;
 const TRIES = 6;
@@ -107,6 +109,14 @@ function write(key: string, value: unknown) {
 	}
 }
 
+function drop(key: string) {
+	try {
+		localStorage.removeItem(key);
+	} catch {
+		// Nothing saved to remove.
+	}
+}
+
 // A saved board for the given day, checked and tidied, or null if it isn't one.
 function checkGame(saved: unknown, day: number): Game | null {
 	const g = saved as Partial<Game> | null;
@@ -139,9 +149,8 @@ function loadStats(): Stats {
 	return checkStats(read(STATS_KEY));
 }
 
-// Of two sets of stats for one player, the one with the most recent game,
-// or the most games if they last played the same day.
-// The copy with more games wins, so a phone that started fresh can't wipe
+// Of two sets of stats for one player, used only while the database can't add
+// up the days itself (before its rosedle_bring function is there). The copy with more games wins, so a phone that started fresh can't wipe
 // out a longer history when it signs in with an older code.
 function pickStats(mine: Stats, theirs: Stats) {
 	if (theirs.played !== mine.played) return theirs.played > mine.played ? theirs : mine;
@@ -297,7 +306,7 @@ onPage((signal) => {
 	}
 
 	function finish(fresh: boolean) {
-		if (!practicing) logResult();
+		if (!practicing) logResult(fresh);
 		if (practicing) {
 			const msg = game.status === 'won' ? R.messages.wins[game.guesses.length - 1] : R.messages.lose.replace('{word}', answerFor(game.day).toUpperCase());
 			toast(msg, game.status === 'won' ? 2200 : 5000);
@@ -523,7 +532,7 @@ onPage((signal) => {
 		startDay();
 	}
 
-	function shareText() {
+	function todayText() {
 		const g = todayGame();
 		const result = g.status === 'won' ? g.guesses.length : 'X';
 		const grid = g.guesses.map((x) => score(x, answerFor(g.day)).map((m) => R.share.emoji[m]).join('')).join('\n');
@@ -531,21 +540,10 @@ onPage((signal) => {
 	}
 
 	async function share() {
-		const text = shareText();
-		if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-			try {
-				await navigator.share({ text });
-				return;
-			} catch (err) {
-				if ((err as Error).name === 'AbortError') return;
-			}
-		}
-		let ok = true;
-		try {
-			await navigator.clipboard.writeText(text);
-		} catch {
-			ok = false;
-		}
+		const text = todayText();
+		const did = await shareText(text);
+		if (did === 'shared' || did === 'cancelled') return;
+		const ok = did === 'copied';
 		shareMsg.textContent = ok ? R.stats.copied : R.stats.copyFailed;
 		if (ok) later(() => (shareMsg.textContent = ''), 2500);
 		else {
@@ -674,6 +672,56 @@ onPage((signal) => {
 		pushTimer = window.setTimeout(() => void sync.save(code, loadStats(), game).catch(() => {}), 400);
 	}
 
+	// The finished days in this device's log that belong to a player: the ones
+	// marked with one of these codes, and with loose, any from before days
+	// were marked or from playing without a code.
+	function daysHere(codes: string[], loose: boolean) {
+		const out: { d: number; g: number; w: boolean }[] = [];
+		for (const [d, v] of Object.entries(read<Record<string, unknown>>(LOG_KEY) ?? {})) {
+			const r = v as { g?: unknown; w?: unknown; c?: unknown } | null;
+			const day = Number(d);
+			if (!r || !Number.isInteger(day) || day < 1 || day > today || typeof r.g !== 'number' || typeof r.w !== 'boolean') continue;
+			if (typeof r.c === 'string' ? codes.includes(r.c) : loose) out.push({ d: day, g: r.g, w: r.w });
+		}
+		return out;
+	}
+
+	// Signs this device in with a code that matched. What's been played here
+	// comes along if it was played without a code, or on a profile that is
+	// gone. If someone else is still using the games on this device (a shared
+	// phone), they stay with that person and this player's own take over.
+	// Returns another profile here that is probably the same person, if any.
+	let gone = '';
+	async function signIn(code: string, remote: Remote) {
+		const codes = codesHere();
+		const last = read<string>(OUT_KEY) || '';
+		me = { code, name: remote.name, pid: remote.pid };
+		write(SYNC_KEY, me);
+		drop(OUT_KEY);
+		let theirs = false;
+		if (last && last !== code) {
+			try {
+				theirs = Boolean(await sync.get(last));
+			} catch {
+				// Can't tell whose games these are, so leave them out.
+				theirs = true;
+			}
+		}
+		if (theirs) {
+			write(STATS_KEY, checkStats(remote.stats));
+			write(GAME_KEY, checkGame(remote.game, today) ?? { day: today, guesses: [], status: 'playing' });
+			startDay();
+		} else if (last !== code && checkStats(remote.stats).played > 0) {
+			try {
+				await sync.bring(code, daysHere([gone, last, code].filter(Boolean), true));
+			} catch {
+				// An older database: pull() settles it the way it used to.
+			}
+		}
+		await pull();
+		return me ? findDouble(codes, me) : null;
+	}
+
 	// Brings in what this player did on their other devices, and sends up
 	// anything this device has that the copy online doesn't.
 	async function pull() {
@@ -686,14 +734,41 @@ onPage((signal) => {
 			return;
 		}
 		if (signal.aborted || me !== mine) return;
-		if (!remote) return forget();
+		if (!remote) {
+			// This profile is gone: combined into another one, most likely. If
+			// Side Quests has the one that's left, carry on with that.
+			gone = mine.code;
+			forget();
+			return void fromSideQuests();
+		}
 		if ((remote.name && remote.name !== mine.name) || (remote.pid && remote.pid !== mine.pid)) {
 			me = { ...mine, name: remote.name || mine.name, pid: remote.pid || mine.pid };
 			write(SYNC_KEY, me);
 		}
 		const local = loadStats();
-		const theirs = checkStats(remote.stats);
-		const stats = pickStats(local, theirs);
+		let theirs = checkStats(remote.stats);
+		let stats = local;
+		if (JSON.stringify(local) !== JSON.stringify(theirs)) {
+			stats = pickStats(local, theirs);
+			// Where the two differ, the board keeps its own count and this
+			// device adds any finished day it's missing. This device's count
+			// only stands when it's ahead on both games and days (a save that
+			// didn't get through), or the board has nothing yet.
+			if (theirs.played > 0) {
+				try {
+					const added = await sync.bring(mine.code, daysHere([mine.code], false));
+					if (signal.aborted || me?.code !== mine.code) return;
+					if (added) {
+						theirs = checkStats(added);
+						// A game finished here while that was in the air counts too.
+						const now = loadStats();
+						stats = now.played > theirs.played && now.lastPlayed >= theirs.lastPlayed ? now : theirs;
+					}
+				} catch {
+					// An older database, or no signal: the pick above stands.
+				}
+			}
+		}
 		if (stats !== local) write(STATS_KEY, stats);
 		const theirGame = checkGame(remote.game, game.day);
 		let adopted = false;
@@ -711,11 +786,7 @@ onPage((signal) => {
 
 	function forget() {
 		me = null;
-		try {
-			localStorage.removeItem(SYNC_KEY);
-		} catch {
-			// Nothing saved to remove.
-		}
+		drop(SYNC_KEY);
 		renderFamily();
 	}
 
@@ -735,6 +806,18 @@ onPage((signal) => {
 		}
 	}
 
+	const gamesText = (n: number) => (n === 1 ? R.family.gamesOne : R.family.gamesMany.replace('{n}', String(n)));
+
+	// Asks about a second profile this device was using under the same name.
+	let double: Double | null = null;
+	function askDouble(d: Double | null) {
+		if (!familyEl) return;
+		double = d;
+		const box = familyEl.querySelector<HTMLElement>('[data-double]')!;
+		box.hidden = !d;
+		if (d) box.querySelector('[data-double-text]')!.textContent = R.family.double.replace('{name}', d.name).replace('{games}', gamesText(d.played));
+	}
+
 	function familyMsg(text: string) {
 		if (familyEl) familyEl.querySelector('[data-family-msg]')!.textContent = text;
 	}
@@ -742,6 +825,8 @@ onPage((signal) => {
 	// Shows the join forms to someone new, or the board and their code to a member.
 	function renderFamily() {
 		if (!familyEl) return;
+		familyEl.querySelector<HTMLElement>('[data-same]')!.hidden = true;
+		if (!me) askDouble(null);
 		familyEl.querySelector<HTMLElement>('[data-family-join]')!.hidden = Boolean(me);
 		familyEl.querySelector<HTMLElement>('[data-family-board]')!.hidden = !me;
 		if (me) familyEl.querySelector('[data-my-code]')!.textContent = me.code;
@@ -780,64 +865,143 @@ onPage((signal) => {
 		);
 		statsBox.querySelector('[data-to-family]')?.addEventListener('click', () => showTab('family'), { signal });
 
-		familyEl.querySelector('[data-join-form]')!.addEventListener(
-			'submit',
-			async (e) => {
-				e.preventDefault();
-				const form = e.currentTarget as HTMLFormElement;
-				const input = form.querySelector('input')!;
-				const btn = form.querySelector('button')!;
-				const name = input.value.trim().replace(/\s+/g, ' ');
-				if (!name) return;
-				btn.disabled = true;
-				familyMsg(R.family.joining);
-				try {
-					const code = await sync.join(name);
-					me = { code, name };
-					write(SYNC_KEY, me);
-					await sync.save(code, loadStats(), game).catch(() => {});
-					await pull();
-					input.value = '';
-					renderFamily();
-					await loadBoard();
-				} catch {
-					familyMsg(R.family.joinFailed);
-				} finally {
-					btn.disabled = false;
+		// Joining. If that first name is already on the board, ask before
+		// making a second profile for the same person.
+		const joinForm = familyEl.querySelector<HTMLFormElement>('[data-join-form]')!;
+		const sameBox = familyEl.querySelector<HTMLElement>('[data-same]')!;
+		const codeInput = familyEl.querySelector<HTMLInputElement>('#rd-code')!;
+		async function join(name: string, sure: boolean) {
+			const btn = joinForm.querySelector('button')!;
+			btn.disabled = true;
+			sameBox.hidden = true;
+			familyMsg(R.family.joining);
+			try {
+				const here = sure ? [] : await alreadyHere(name);
+				if (here.length) {
+					sameBox.querySelector('[data-same-text]')!.textContent = R.family.same.replace('{name}', here[0].name).replace('{games}', gamesText(here[0].played));
+					sameBox.querySelector('[data-same-no]')!.textContent = R.family.sameNo.replace('{name}', name);
+					sameBox.hidden = false;
+					return familyMsg('');
 				}
+				const code = await sync.join(name);
+				me = { code, name };
+				write(SYNC_KEY, me);
+				drop(OUT_KEY);
+				await sync.save(code, loadStats(), game).catch(() => {});
+				await pull();
+				joinForm.querySelector('input')!.value = '';
+				renderFamily();
+				await loadBoard();
+			} catch {
+				familyMsg(R.family.joinFailed);
+			} finally {
+				btn.disabled = false;
+			}
+		}
+		const typedName = () => joinForm.querySelector('input')!.value.trim().replace(/\s+/g, ' ');
+		joinForm.addEventListener(
+			'submit',
+			(e) => {
+				e.preventDefault();
+				if (typedName()) void join(typedName(), false);
+			},
+			{ signal },
+		);
+		joinForm.querySelector('input')!.addEventListener('input', () => (sameBox.hidden = true), { signal });
+		sameBox.querySelector('[data-same-yes]')!.addEventListener(
+			'click',
+			() => {
+				sameBox.hidden = true;
+				familyMsg(R.family.sameHelp);
+				codeInput.focus();
+			},
+			{ signal },
+		);
+		sameBox.querySelector('[data-same-no]')!.addEventListener('click', () => typedName() && void join(typedName(), true), { signal });
+
+		// Signing in with a code, typed or pasted.
+		const codeForm = familyEl.querySelector<HTMLFormElement>('[data-code-form]')!;
+		async function enterCode(raw: string) {
+			const btn = codeForm.querySelector('button')!;
+			const code = cleanCode(raw);
+			if (!isCode(code)) return familyMsg(R.family.badCode);
+			btn.disabled = true;
+			familyMsg(R.family.loading);
+			try {
+				const remote = await sync.get(code);
+				if (!remote) return familyMsg(R.family.badCode);
+				const other = await signIn(code, remote);
+				codeInput.value = '';
+				renderFamily();
+				renderStats();
+				askDouble(other);
+				await loadBoard();
+			} catch {
+				familyMsg(R.family.offline);
+			} finally {
+				btn.disabled = false;
+			}
+		}
+		codeForm.addEventListener(
+			'submit',
+			(e) => {
+				e.preventDefault();
+				void enterCode(codeInput.value);
+			},
+			{ signal },
+		);
+		async function pasteAndEnter() {
+			const code = await pasteCode();
+			if (signal.aborted) return;
+			if (code) {
+				codeInput.value = code;
+				return enterCode(code);
+			}
+			familyMsg(R.family.pasteNone);
+			codeInput.focus();
+		}
+		const pasteBtn = familyEl.querySelector<HTMLButtonElement>('[data-paste-code]')!;
+		pasteBtn.hidden = !canPaste();
+		pasteBtn.addEventListener('click', () => void pasteAndEnter(), { signal });
+		// The app's first-open welcome has the same button.
+		const appPaste = root.querySelector<HTMLButtonElement>('[data-app-paste]')!;
+		appPaste.hidden = !canPaste();
+		appPaste.addEventListener(
+			'click',
+			() => {
+				const pasted = pasteAndEnter();
+				write(APP_KEY, true);
+				root.querySelector<HTMLElement>('[data-app-welcome]')!.hidden = true;
+				openStats();
+				showTab('family');
+				void pasted;
 			},
 			{ signal },
 		);
 
-		familyEl.querySelector('[data-code-form]')!.addEventListener(
-			'submit',
-			async (e) => {
-				e.preventDefault();
-				const form = e.currentTarget as HTMLFormElement;
-				const input = form.querySelector('input')!;
-				const btn = form.querySelector('button')!;
-				const code = cleanCode(input.value);
-				if (!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(code)) return familyMsg(R.family.badCode);
-				btn.disabled = true;
+		// Combining a second profile into this one, or leaving it be.
+		familyEl.querySelector('[data-double-yes]')!.addEventListener(
+			'click',
+			async () => {
+				if (!me || !double) return;
+				const from = double.code;
+				askDouble(null);
 				familyMsg(R.family.loading);
 				try {
-					const remote = await sync.get(code);
-					if (!remote) return familyMsg(R.family.badCode);
-					me = { code, name: remote.name, pid: remote.pid };
-					write(SYNC_KEY, me);
-					input.value = '';
+					const stats = await sync.combine(from, me.code);
+					if (!stats) return familyMsg(R.family.doubleFailed);
+					write(STATS_KEY, checkStats(stats));
 					await pull();
-					renderFamily();
 					renderStats();
 					await loadBoard();
+					familyMsg(R.family.doubleDone);
 				} catch {
-					familyMsg(R.family.offline);
-				} finally {
-					btn.disabled = false;
+					familyMsg(R.family.doubleFailed);
 				}
 			},
 			{ signal },
 		);
+		familyEl.querySelector('[data-double-no]')!.addEventListener('click', () => askDouble(null), { signal });
 
 		const copyBtn = familyEl.querySelector<HTMLButtonElement>('[data-copy-code]')!;
 		copyBtn.addEventListener(
@@ -890,11 +1054,10 @@ onPage((signal) => {
 			return;
 		}
 		if (signal.aborted || me || !remote) return;
-		me = { code, name: remote.name, pid: remote.pid };
-		write(SYNC_KEY, me);
-		await pull();
+		const other = await signIn(code, remote);
 		renderFamily();
 		renderStats();
+		askDouble(other);
 		if (!familyEl.hidden) await loadBoard();
 	}
 
@@ -997,10 +1160,14 @@ onPage((signal) => {
 	const garden = document.getElementById('rd-garden') as HTMLDialogElement;
 	interface Played { day: number; guesses: number; won: boolean; late?: boolean }
 
-	function logResult() {
+	function logResult(fresh: boolean) {
 		if (game.status === 'playing') return;
 		const log = read<Record<string, unknown>>(LOG_KEY) ?? {};
-		log[String(game.day)] = { g: game.guesses.length, w: game.status === 'won' };
+		// Marked with whose game it was. Seeing a finished board again doesn't
+		// change whose it is.
+		const had = (log[String(game.day)] as { c?: unknown } | undefined)?.c;
+		const c = !fresh && typeof had === 'string' ? had : me?.code;
+		log[String(game.day)] = { g: game.guesses.length, w: game.status === 'won', ...(c ? { c } : {}) };
 		write(LOG_KEY, log);
 	}
 

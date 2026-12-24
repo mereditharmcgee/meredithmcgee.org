@@ -4,10 +4,11 @@
 -- Run). Running it again is safe: it only creates what is missing and
 -- replaces the functions. Nobody's saved games, stats or history are touched.
 --
--- Two tables. rosedle_players holds each player's name, stats and latest
+-- Two main tables. rosedle_players holds each player's name, stats and latest
 -- board. rosedle_results keeps one line per player per day they finished:
 -- how many guesses, and whether they won. Never the words they guessed.
--- The page never touches either table directly. It can only call the
+-- (rosedle_combined only keeps a copy of profiles that were combined.)
+-- The page never touches any table directly. It can only call the
 -- functions below, so a player's code is the only way to change their row,
 -- and nothing the page can read shows codes or guesses.
 
@@ -298,6 +299,159 @@ returns jsonb language sql stable security definer set search_path = public as $
 	where p.pid::text = lower(btrim(coalesce(p_pid, '')));
 $$;
 
+-- Bringing games along (December 2026). A phone, or a second profile made by
+-- mistake, can hold finished days that a player's own record is missing.
+-- These two functions add only the missing days and work the totals out here,
+-- so no phone's copy can wipe out a longer history.
+
+-- A copy of every profile that was combined into another, in case one ever
+-- has to be brought back by hand. The page can't read it.
+create table if not exists public.rosedle_combined (
+	from_code text not null,
+	into_code text not null,
+	player jsonb not null,
+	results jsonb not null,
+	combined_at timestamptz not null default now()
+);
+alter table public.rosedle_combined enable row level security;
+revoke all on public.rosedle_combined from public;
+do $$ begin
+	if exists (select 1 from pg_roles where rolname = 'anon') then
+		execute 'revoke all on public.rosedle_combined from anon';
+	end if;
+	if exists (select 1 from pg_roles where rolname = 'authenticated') then
+		execute 'revoke all on public.rosedle_combined from authenticated';
+	end if;
+end $$;
+
+-- Bring: adds finished days a player's record is missing, by their code, and
+-- returns their totals. p_days is a list like [{"d": 12, "g": 4, "w": true}].
+-- A day already saved is never changed. Some players finished games before
+-- days were saved one by one; those are in their totals already, so for them
+-- only days after their first saved day can be added. Null if no match.
+create or replace function public.rosedle_bring(p_code text, p_days jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+	c text := upper(btrim(coalesce(p_code, '')));
+	s jsonb;
+	saved int;
+	after_day int := 0;
+	last_win int;
+	run_start int;
+	old_win int;
+	old_streak int;
+	best int;
+	streak int := 0;
+	added jsonb;
+begin
+	if jsonb_typeof(p_days) is distinct from 'array' or pg_column_size(p_days) > 60000 then
+		raise exception 'Days must be a list';
+	end if;
+	select stats into s from rosedle_players where code = c for update;
+	if not found then
+		return null;
+	end if;
+	select count(*), coalesce(min(day), 0) into saved, after_day from rosedle_results where code = c;
+	if rosedle_int(s, 'played') <= saved then
+		after_day := 0;
+	elsif saved = 0 then
+		after_day := rosedle_int(s, 'lastPlayed');
+	end if;
+
+	with new_days as (
+		insert into rosedle_results (code, day, guesses, won)
+		select distinct on (x.d) c, x.d, x.g, x.w
+		from (
+			select rosedle_int(e, 'd') as d, rosedle_int(e, 'g') as g, (e -> 'w') = 'true'::jsonb as w
+			from jsonb_array_elements(p_days) as e
+			where jsonb_typeof(e) = 'object' and jsonb_typeof(e -> 'w') = 'boolean'
+		) as x
+		where x.d between 1 and 5000 and x.d > after_day and x.g between 1 and 6 and (x.w or x.g = 6)
+		order by x.d
+		on conflict (code, day) do nothing
+		returning guesses, won
+	)
+	select jsonb_build_object(
+		'n', count(*),
+		'wins', count(*) filter (where won),
+		'dist', (select jsonb_agg((select count(*) from new_days n where n.won and n.guesses = i) order by i) from generate_series(1, 6) as i)
+	) into added from new_days;
+	if (added ->> 'n')::int = 0 then
+		return s;
+	end if;
+
+	-- The streak: the run of won days up to the latest win, joined to the
+	-- streak they already had when that one reaches back further.
+	select coalesce(max(day), 0) into last_win from rosedle_results where code = c and won;
+	old_win := rosedle_int(s, 'lastWin');
+	old_streak := rosedle_int(s, 'streak');
+	with runs as (
+		select day, day - row_number() over (order by day) as grp from rosedle_results where code = c and won
+	), spans as (
+		select min(day) as a, max(day) as b, count(*)::int as n from runs group by grp
+	)
+	select coalesce(max(n), 0), coalesce(max(a) filter (where b = last_win), 0) into best, run_start from spans;
+	if last_win > 0 and not exists (select 1 from rosedle_results where code = c and not won and day > last_win) then
+		if old_streak > 0 and old_win >= run_start - 1 and old_win <= last_win then
+			run_start := least(run_start, old_win - old_streak + 1);
+		end if;
+		streak := last_win - run_start + 1;
+	end if;
+
+	s := s || jsonb_build_object(
+		'played', rosedle_int(s, 'played') + (added ->> 'n')::int,
+		'wins', rosedle_int(s, 'wins') + (added ->> 'wins')::int,
+		'dist', (select jsonb_agg(rosedle_int(jsonb_build_object('n', s -> 'dist' -> i), 'n') + (added -> 'dist' ->> i)::int order by i) from generate_series(0, 5) as i),
+		'lastWin', greatest(last_win, old_win),
+		'lastPlayed', greatest(rosedle_int(s, 'lastPlayed'), (select max(day) from rosedle_results where code = c)),
+		'streak', streak,
+		'maxStreak', greatest(rosedle_int(s, 'maxStreak'), best, streak)
+	);
+	update rosedle_players set stats = s, updated_at = now() where code = c;
+	return s;
+end $$;
+
+-- Combine: moves everything saved on a second profile into the first one and
+-- takes the second off the board. It needs both codes, and both must have the
+-- same first name, so two different people can't be combined by a wrong tap.
+-- Returns the totals, or null if either code matches nobody.
+create or replace function public.rosedle_combine(p_from text, p_into text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+	a rosedle_players%rowtype;
+	b rosedle_players%rowtype;
+	days jsonb;
+	totals jsonb;
+begin
+	select * into a from rosedle_players where code = upper(btrim(coalesce(p_from, ''))) for update;
+	if not found then
+		return null;
+	end if;
+	select * into b from rosedle_players where code = upper(btrim(coalesce(p_into, ''))) for update;
+	if not found then
+		return null;
+	end if;
+	if a.code = b.code or split_part(lower(a.name), ' ', 1) <> split_part(lower(b.name), ' ', 1) then
+		raise exception 'Those are not the same person';
+	end if;
+	select coalesce(jsonb_agg(jsonb_build_object('d', day, 'g', guesses, 'w', won)), '[]'::jsonb) into days
+	from rosedle_results where code = a.code;
+	insert into rosedle_combined (from_code, into_code, player, results) values (a.code, b.code, to_jsonb(a), days);
+	totals := rosedle_bring(b.code, days);
+	update rosedle_players set
+		look = case when b.look = '{}'::jsonb then a.look else b.look end,
+		card = coalesce(b.card, a.card),
+		-- Whichever board is further along: the later day, or on the same day the finished one.
+		game = case
+			when rosedle_int(a.game, 'day') > rosedle_int(b.game, 'day') then a.game
+			when rosedle_int(a.game, 'day') = rosedle_int(b.game, 'day') and b.game ->> 'status' = 'playing' and a.game ->> 'status' in ('won', 'lost') then a.game
+			else b.game end,
+		updated_at = now()
+	where code = b.code;
+	delete from rosedle_players where code = a.code;
+	return totals;
+end $$;
+
 -- Start the history with everyone's latest finished game.
 do $$ declare r record; begin
 	for r in select code, game from public.rosedle_players loop
@@ -307,12 +461,13 @@ end $$;
 
 revoke execute on function public.rosedle_join(text), public.rosedle_get(text), public.rosedle_save(text, jsonb, jsonb),
 	public.rosedle_board(), public.rosedle_history(int), public.rosedle_record(text, jsonb),
+	public.rosedle_bring(text, jsonb), public.rosedle_combine(text, text),
 	public.sq_version(), public.sq_save_look(text, jsonb), public.sq_set_name(text, text), public.sq_share_card(text, jsonb),
 	public.sq_hide_card(text), public.sq_profile(text), public.sq_look_ok(jsonb), public.sq_card_ok(jsonb) from public;
 do $$
 declare
 	fns constant text := 'public.rosedle_join(text), public.rosedle_get(text), public.rosedle_save(text, jsonb, jsonb), public.rosedle_board(), '
-		|| 'public.rosedle_history(int), public.sq_version(), public.sq_save_look(text, jsonb), public.sq_set_name(text, text), '
+		|| 'public.rosedle_history(int), public.rosedle_bring(text, jsonb), public.rosedle_combine(text, text), public.sq_version(), public.sq_save_look(text, jsonb), public.sq_set_name(text, text), '
 		|| 'public.sq_share_card(text, jsonb), public.sq_hide_card(text), public.sq_profile(text)';
 begin
 	if exists (select 1 from pg_roles where rolname = 'anon') then
