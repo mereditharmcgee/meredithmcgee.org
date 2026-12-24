@@ -87,15 +87,24 @@ const fsWords = JSON.stringify(FS_WORDS).replace(/</g, '\\u003c');
 					<div class="sq-box sq-welcome" data-sq-welcome hidden>
 						<p>{PLAY_APP.welcome}</p>
 						<p class="sq-actions">
-							<a class="btn solid" href="#join">{PLAY_APP.useCode}</a>
+							<button class="btn solid" type="button" data-sq-welcome-paste hidden>{ROSEDLE.family.pasteCode}</button>
+							<a class="btn" href="#join">{PLAY_APP.useCode}</a>
 							<button class="btn" type="button" data-sq-welcome-no>{PLAY_APP.notNow}</button>
 						</p>
 					</div>
 					<p class="caption sq-msg" data-sq-msg role="status" aria-live="polite"></p>
+					<div class="sq-box sq-welcome" data-sq-double hidden>
+						<p data-sq-double-text></p>
+						<p class="sq-actions">
+							<button class="btn solid" type="button" data-sq-double-yes>{ROSEDLE.family.doubleYes}</button>
+							<button class="btn" type="button" data-sq-double-no>{ROSEDLE.family.doubleNo}</button>
+						</p>
+					</div>
 					<section class="sq-today" data-sq-today hidden aria-labelledby="sq-today-h">
 						<h2 class="label" id="sq-today-h">{P.todayHeading}</h2>
 						<ul class="sq-heads" data-sq-heads></ul>
 						<p class="caption" data-sq-today-line></p>
+						<p class="sq-together" data-sq-together hidden></p>
 					</section>
 					<div class="cards">
 						{QUESTS.map((q) => (
@@ -142,7 +151,10 @@ const fsWords = JSON.stringify(FS_WORDS).replace(/</g, '\\u003c');
 					<p class="h4">{P.haveCode}</p>
 					<label for="sq-code-in">{P.codeLabel}</label>
 					<input id="sq-code-in" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="K7Q-M2X" />
-					<button class="btn solid" type="submit">{P.useCode}</button>
+					<p class="sq-actions">
+						<button class="btn solid" type="submit">{P.useCode}</button>
+						<button class="btn" type="button" data-sq-paste hidden>{ROSEDLE.family.pasteCode}</button>
+					</p>
 					<p class="caption">{P.codeKeeps}</p>
 				</form>
 				<p class="sq-or">{P.or}</p>
@@ -151,6 +163,13 @@ const fsWords = JSON.stringify(FS_WORDS).replace(/</g, '\\u003c');
 					<input id="sq-name-in" name="name" autocomplete="given-name" autocapitalize="words" maxlength="24" required />
 					<button class="btn" type="submit">{P.next}</button>
 				</form>
+				<div class="sq-box sq-welcome" data-sq-same role="status" hidden>
+					<p data-sq-same-text></p>
+					<p class="sq-actions">
+						<button class="btn solid" type="button" data-sq-same-yes>{ROSEDLE.family.sameYes}</button>
+						<button class="btn" type="button" data-sq-same-no></button>
+					</p>
+				</div>
 				<p class="caption sq-msg" data-sq-join-msg role="status" aria-live="polite"></p>
 			</section>
 

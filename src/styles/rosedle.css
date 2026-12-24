@@ -256,6 +256,56 @@
 .rd-spark circle { fill: var(--rd-correct); }
 .rd-spark .rd-spark-loss { fill: var(--paper); stroke: var(--rd-correct); stroke-width: 1.5; }
 
+/* The family streak, over the board */
+.rd-together { display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+.rd-together strong { font-size: 18px; color: var(--brand); }
+.rd-together[hidden] { display: none; }
+
+/* Questions about a second profile: is this you, and combine them? */
+.rd-ask { flex-direction: column; align-items: flex-start; gap: 6px; max-width: none; padding: 12px 14px; text-align: left; font-size: 16px; }
+.rd-ask .rd-linkbtn { align-self: flex-start; padding: 4px 0; font-size: 16px; }
+
+/* Last week's recap: the same lines that get shared */
+.rd-recap { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; border-radius: var(--radius-md); background: var(--raspberry-50); }
+.rd-recap ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 16px; line-height: 1.35; }
+.rd-recap li { padding-left: 1.7em; text-indent: -1.7em; }
+.rd-recap li:first-child { font-weight: 700; }
+.rd-recap [role='status']:empty { display: none; }
+
+/* Points across weeks. You are the round raspberry line and the person
+   you're next to is the square blue one, so they read apart by shape as well as color
+   (checked for color blindness together, on paper). Everyone else is quiet. */
+.rd-weeks { --rd-mine: var(--raspberry-600); --rd-other: #2478a8; display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rd-rival { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 16px; }
+.rd-rival label { font-weight: 700; }
+.rd-rival select { flex: 1 1 9em; min-width: 0; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: 16px/1.3 var(--font-body); }
+.rd-rival select:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.rd-chart { display: flex; flex-direction: column; gap: 6px; }
+.rd-chart-say { font-weight: 700; font-size: 16px; line-height: 1.35; min-height: 1.35em; }
+.rd-chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; cursor: crosshair; }
+.rd-chart svg:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 3px; }
+.rd-chart-grid { stroke: var(--line); stroke-width: 1; }
+.rd-chart-text { font-family: var(--font-body); font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.rd-chart-marker { stroke: var(--muted); stroke-width: 1; }
+.rd-chart-line { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.rd-chart-soft { opacity: .35; }
+.rd-chart-line[data-who='rest'] { stroke: var(--tea-300); stroke-width: 1.4; }
+.rd-chart-line[data-who='other'] { stroke: var(--rd-other); }
+.rd-chart-line[data-who='mine'] { stroke: var(--rd-mine); }
+.rd-chart-dot { stroke: var(--paper); stroke-width: 2; paint-order: stroke; }
+.rd-chart-dot[data-who='other'] { fill: var(--rd-other); }
+.rd-chart-dot[data-who='mine'] { fill: var(--rd-mine); }
+.rd-chart-dot[data-open] { fill: var(--paper); paint-order: normal; }
+.rd-chart-dot[data-open][data-who='other'] { stroke: var(--rd-other); }
+.rd-chart-dot[data-open][data-who='mine'] { stroke: var(--rd-mine); }
+.rd-key-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+.rd-key-list li { display: inline-flex; align-items: center; gap: 6px; }
+.rd-key-list span { width: 11px; height: 11px; background: var(--rd-mine); border-radius: 50%; }
+.rd-key-list [data-who='other'] span { background: var(--rd-other); border-radius: 2px; }
+.rd-key-list [data-who='rest'] span { width: 16px; height: 2px; background: var(--tea-300); border-radius: 1px; }
+.rd-numbers summary { color: var(--olive-700); font-weight: 700; font-size: 16px; cursor: pointer; }
+.rd-numbers .rd-table { margin-top: 10px; }
+
 /* Wider screens: the board and keyboard sit together in the middle */
 @media (min-width: 700px) and (min-height: 700px) {
 	.rd { justify-content: center; gap: 18px; }

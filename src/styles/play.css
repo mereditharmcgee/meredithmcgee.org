@@ -147,3 +147,7 @@
 @media (display-mode: standalone) { .sq-install { display: none; } }
 .sq-welcome { display: flex; flex-direction: column; gap: 10px; max-width: 40rem; margin-bottom: 28px; }
 .sq-welcome p { margin: 0; }
+.sq-welcome[hidden] { display: none; }
+.sq-together { display: flex; flex-direction: column; gap: 2px; margin: 0; line-height: 1.35; }
+.sq-together strong { font-size: 18px; color: var(--brand); }
+.sq-together[hidden] { display: none; }

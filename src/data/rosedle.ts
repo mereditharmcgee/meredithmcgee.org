@@ -83,6 +83,22 @@ export const ROSEDLE = {
 		haveCode: 'Already joined on another phone or computer? Enter your code.',
 		codeLabel: 'Your code',
 		useCode: 'Use code',
+		pasteCode: 'Paste my code',
+		pasteNone: 'Couldn’t find a code to paste. Copy it from your family board first, or type it in.',
+		// {games} in the lines below becomes one of these.
+		gamesOne: '1 game',
+		gamesMany: '{n} games',
+		// When a new name is already on the board. {name} and {games} are filled in.
+		same: 'There’s already a {name} on the board, with {games}. Is that you?',
+		sameYes: 'That’s me',
+		sameNo: 'I’m a different {name}',
+		sameHelp: 'Enter your code and you’re back in, with your streak and stats. It’s on the family board wherever you usually play. If you can’t find it, ask Meredith.',
+		// When this phone was also using a second profile. {name} and {games} are filled in.
+		double: 'This phone was also playing as another {name}, with {games}. Is that you too?',
+		doubleYes: 'Yes, combine them',
+		doubleNo: 'No, that’s someone else',
+		doubleDone: 'All set. Everything is on one profile now.',
+		doubleFailed: 'Couldn’t combine them right now. Try again in a bit.',
 		columns: { name: 'Name', today: 'Today', streak: 'Streak', winPct: 'Win %', avg: 'Avg', games: 'Games', points: 'Points', days: 'Days' },
 		// The switch between the boards.
 		viewsLabel: 'Which board',
@@ -110,6 +126,49 @@ export const ROSEDLE = {
 		// {when}, {names} and {points} are filled in.
 		trophyLine: '{when}: {names}, {points} points',
 		periodEmpty: 'No results saved for this stretch yet.',
+		// The family streak: days in a row with at least {min} people playing.
+		together: {
+			min: 5,
+			line: '🔥 Family streak: {n} days',
+			lineOne: '🔥 Family streak: 1 day',
+			none: '🔥 Family streak: none right now',
+			// The smaller line after it. {left} is how many more are needed today.
+			rule: 'A day counts when at least {min} of you play. {left} to go today.',
+			done: 'Today counts. At least {min} of you have played.',
+		},
+		// The recap of the last finished week. It shows on top of the Week board,
+		// and on Today every Monday. The same lines are what gets shared.
+		recap: {
+			heading: 'Last week’s recap',
+			title: '🌹 Rosedle, week of {date}',
+			winner: '🏆 {names}, {points} points',
+			// Added after the winner. {names} and {points} are second place.
+			second: ' ({names} had {points})',
+			streak: '🔥 Longest streak: {names}, {n} days',
+			hardest: '😤 Hardest word: {word}, average {avg}',
+			easiest: '😌 Easiest word: {word}, average {avg}',
+			best: '⚡ Solved in {n}: {names}',
+			share: 'Share the recap',
+			copied: 'Copied the recap',
+			copyFailed: 'Couldn’t copy automatically. Here’s the text to copy.',
+		},
+		// Points across weeks, on the Week board and on each person's card.
+		chart: {
+			heading: 'Week by week',
+			modesLabel: 'What to show',
+			modes: { weeks: 'Each week', total: 'Running total' },
+			compare: 'Compare you with',
+			rest: 'Everyone else',
+			you: 'You',
+			thisWeek: 'So far',
+			// {when}, {mine}, {name} and {theirs} are filled in.
+			sayWeek: 'Week of {when}: you {mine}, {name} {theirs}',
+			sayNow: 'This week so far: you {mine}, {name} {theirs}',
+			sayTotal: 'Through {when}: you {mine}, {name} {theirs}',
+			label: 'Points for you and {name}. Use the arrow keys to move through it. The numbers are in the table below.',
+			table: 'See the numbers',
+			soon: 'The week by week chart shows up once there’s a full week to show.',
+		},
 		records: { heading: 'Family records', firstTry: 'First-try club', streak: 'Longest streak', games: 'Most games', clutch: 'Sixth-guess saves' },
 		wordsToughest: 'Toughest so far: {word}, average {avg}',
 		wordsEasiest: 'Easiest so far: {word}, average {avg}',
@@ -149,7 +208,7 @@ export const ROSEDLE = {
 		empty: 'Nobody has joined yet.',
 		yourCode: 'Your code',
 		codeHelp: 'Enter this code in Rosedle on another phone or computer to keep the same streak there. Keep it to yourself, since anyone with it can play as you.',
-		copy: 'Copy',
+		copy: 'Copy my code',
 		copied: 'Copied',
 		leave: 'Sign out on this device',
 		nudge: 'See how the family did',
@@ -210,8 +269,8 @@ export const ROSEDLE = {
 		note: 'On iPhone the app keeps its own saves, so if you’re on the family board, enter your code in the app to bring your streak along.',
 		// Inside the Side Quests app, the home link at the top goes back to Side Quests and says this.
 		backToSideQuests: 'Side Quests',
-		welcome: 'Playing in the app for the first time? Bring your streak along with your family board code. You’ll find it on the family board in Safari. Don’t make a new profile or you’ll end up with two.',
-		useCode: 'Use my code',
+		welcome: 'Already play Rosedle? Open meredithmcgee.org/rosedle where you usually play, tap Family board and copy your code. Then come back and paste it here.',
+		useCode: 'Type it in',
 		notNow: 'Not now',
 	},
 

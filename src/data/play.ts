@@ -20,8 +20,8 @@ export const PLAY_APP = {
 	iphone: 'On iPhone, open this page in Safari, tap the Share button, then Add to Home Screen.',
 	android: 'On Android, tap the three dots in Chrome, then Add to Home screen or Install app.',
 	note: 'Rosedle and The Full Stack are inside it too. On iPhone the app keeps its own saves, so enter your code in the app to bring your person and your streak along.',
-	welcome: 'Opening the app for the first time? Bring your person and your Rosedle streak along with your code. Already playing? Your code is on the Rosedle family board in Safari. Don’t make a new profile or you’ll end up with two.',
-	useCode: 'Use my code',
+	welcome: 'Already play Rosedle? Open meredithmcgee.org/rosedle where you usually play, tap Family board and copy your code. Then come back and paste it here.',
+	useCode: 'Type it in',
 	notNow: 'Not now',
 };
 
