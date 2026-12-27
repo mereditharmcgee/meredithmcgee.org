@@ -51,6 +51,13 @@ export interface HistoryRow {
 	won: boolean;
 }
 
+// How many times one player has opened with one word, over days that are done.
+export interface OpenerRow {
+	pid: string;
+	word: string;
+	times: number;
+}
+
 // A failed call. status is the HTTP status, or 0 when the call never got an answer.
 export class RpcError extends Error {
 	constructor(
@@ -90,8 +97,9 @@ export const sync = {
 	save: (code: string, stats: object, game: object) => rpc<boolean>('rosedle_save', { p_code: code, p_stats: stats, p_game: game }),
 	board: () => rpc<BoardRow[]>('rosedle_board', {}),
 	history: (from: number) => rpc<HistoryRow[]>('rosedle_history', { p_from: from }),
+	openers: (before: number) => rpc<OpenerRow[]>('rosedle_openers', { p_before: before }),
 	// Adds finished days a player's record is missing, and returns their totals.
-	bring: (code: string, days: { d: number; g: number; w: boolean }[]) => rpc<Record<string, unknown> | null>('rosedle_bring', { p_code: code, p_days: days }),
+	bring: (code: string, days: { d: number; g: number; w: boolean; o?: string }[]) => rpc<Record<string, unknown> | null>('rosedle_bring', { p_code: code, p_days: days }),
 	// Moves a second profile's days into the first and takes it off the board.
 	combine: (from: string, into: string) => rpc<Record<string, unknown> | null>('rosedle_combine', { p_from: from, p_into: into }),
 };

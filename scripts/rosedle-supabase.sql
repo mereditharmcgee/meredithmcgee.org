@@ -6,11 +6,13 @@
 --
 -- Two main tables. rosedle_players holds each player's name, stats and latest
 -- board. rosedle_results keeps one line per player per day they finished:
--- how many guesses, and whether they won. Never the words they guessed.
+-- how many guesses, whether they won, and the word they opened with. None
+-- of the other words they guessed.
 -- (rosedle_combined only keeps a copy of profiles that were combined.)
 -- The page never touches any table directly. It can only call the
 -- functions below, so a player's code is the only way to change their row,
--- and nothing the page can read shows codes or guesses.
+-- and nothing the page can read shows codes, or which words anyone guessed
+-- on which day. It can only count opening words, once a day is over.
 
 create table if not exists public.rosedle_players (
 	code text primary key,
@@ -36,6 +38,10 @@ create table if not exists public.rosedle_results (
 	primary key (code, day)
 );
 
+-- The word each finished game opened with. Empty for games from before this
+-- was saved.
+alter table public.rosedle_results add column if not exists opener text;
+
 alter table public.rosedle_players enable row level security;
 alter table public.rosedle_results enable row level security;
 revoke all on public.rosedle_players, public.rosedle_results from public;
@@ -54,8 +60,15 @@ returns int language sql immutable set search_path = public as $$
 	select case when (j ->> k) ~ '^[0-9]{1,6}$' then (j ->> k)::int else 0 end;
 $$;
 
+-- An opening word: five plain letters, or nothing.
+create or replace function public.rosedle_word(w text)
+returns text language sql immutable set search_path = public as $$
+	select case when w ~ '^[a-z]{5}$' then w end;
+$$;
+
 -- Records a finished board as that day's result, if it is one. The first
--- result saved for a day stays, so saving the same game again changes nothing.
+-- result saved for a day stays, so saving the same game again changes nothing
+-- except to fill in its opening word if that is missing.
 create or replace function public.rosedle_record(p_code text, p_game jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -69,9 +82,11 @@ begin
 	if st = 'lost' and n <> 6 then
 		return;
 	end if;
-	insert into rosedle_results (code, day, guesses, won)
-	values (p_code, d, n, st = 'won')
-	on conflict (code, day) do nothing;
+	insert into rosedle_results as r (code, day, guesses, won, opener)
+	values (p_code, d, n, st = 'won', rosedle_word(p_game -> 'guesses' ->> 0))
+	on conflict (code, day) do update set opener = excluded.opener
+	where r.opener is null and excluded.opener is not null
+		and r.guesses = excluded.guesses and r.won = excluded.won;
 end $$;
 
 -- Join: makes a player with a new six-character code like K7Q-M2X and
@@ -192,6 +207,22 @@ language sql stable security definer set search_path = public as $$
 	join rosedle_players p on p.code = r.code
 	where r.day >= greatest(coalesce(p_from, 1), 1)
 	order by r.day, p.pid
+	limit 20000;
+$$;
+
+-- Openers: how many times each player has opened with each word, by public
+-- id. Only days before p_before count, and never today or later in Eastern
+-- time (day 1 was November 27, 2026), so today's words can't be looked up.
+create or replace function public.rosedle_openers(p_before int)
+returns table (pid uuid, word text, times int)
+language sql stable security definer set search_path = public as $$
+	select p.pid, r.opener, count(*)::int
+	from rosedle_results r
+	join rosedle_players p on p.code = r.code
+	where r.opener is not null
+		and r.day < least(coalesce(p_before, 1), (now() at time zone 'America/New_York')::date - date '2026-11-27' + 1)
+	group by p.pid, r.opener
+	order by p.pid, count(*) desc, r.opener
 	limit 20000;
 $$;
 
@@ -325,7 +356,9 @@ do $$ begin
 end $$;
 
 -- Bring: adds finished days a player's record is missing, by their code, and
--- returns their totals. p_days is a list like [{"d": 12, "g": 4, "w": true}].
+-- returns their totals. p_days is a list like
+-- [{"d": 12, "g": 4, "w": true, "o": "crane"}], where o, the opening word, can
+-- be left out.
 -- A day already saved is never changed. Some players finished games before
 -- days were saved one by one; those are in their totals already, so for them
 -- only days after their first saved day can be added. Null if no match.
@@ -359,10 +392,10 @@ begin
 	end if;
 
 	with new_days as (
-		insert into rosedle_results (code, day, guesses, won)
-		select distinct on (x.d) c, x.d, x.g, x.w
+		insert into rosedle_results (code, day, guesses, won, opener)
+		select distinct on (x.d) c, x.d, x.g, x.w, x.o
 		from (
-			select rosedle_int(e, 'd') as d, rosedle_int(e, 'g') as g, (e -> 'w') = 'true'::jsonb as w
+			select rosedle_int(e, 'd') as d, rosedle_int(e, 'g') as g, (e -> 'w') = 'true'::jsonb as w, rosedle_word(e ->> 'o') as o
 			from jsonb_array_elements(p_days) as e
 			where jsonb_typeof(e) = 'object' and jsonb_typeof(e -> 'w') = 'boolean'
 		) as x
@@ -434,7 +467,7 @@ begin
 	if a.code = b.code or split_part(lower(a.name), ' ', 1) <> split_part(lower(b.name), ' ', 1) then
 		raise exception 'Those are not the same person';
 	end if;
-	select coalesce(jsonb_agg(jsonb_build_object('d', day, 'g', guesses, 'w', won)), '[]'::jsonb) into days
+	select coalesce(jsonb_agg(jsonb_build_object('d', day, 'g', guesses, 'w', won, 'o', opener)), '[]'::jsonb) into days
 	from rosedle_results where code = a.code;
 	insert into rosedle_combined (from_code, into_code, player, results) values (a.code, b.code, to_jsonb(a), days);
 	totals := rosedle_bring(b.code, days);
@@ -460,14 +493,14 @@ do $$ declare r record; begin
 end $$;
 
 revoke execute on function public.rosedle_join(text), public.rosedle_get(text), public.rosedle_save(text, jsonb, jsonb),
-	public.rosedle_board(), public.rosedle_history(int), public.rosedle_record(text, jsonb),
+	public.rosedle_board(), public.rosedle_history(int), public.rosedle_openers(int), public.rosedle_record(text, jsonb),
 	public.rosedle_bring(text, jsonb), public.rosedle_combine(text, text),
 	public.sq_version(), public.sq_save_look(text, jsonb), public.sq_set_name(text, text), public.sq_share_card(text, jsonb),
 	public.sq_hide_card(text), public.sq_profile(text), public.sq_look_ok(jsonb), public.sq_card_ok(jsonb) from public;
 do $$
 declare
 	fns constant text := 'public.rosedle_join(text), public.rosedle_get(text), public.rosedle_save(text, jsonb, jsonb), public.rosedle_board(), '
-		|| 'public.rosedle_history(int), public.rosedle_bring(text, jsonb), public.rosedle_combine(text, text), public.sq_version(), public.sq_save_look(text, jsonb), public.sq_set_name(text, text), '
+		|| 'public.rosedle_history(int), public.rosedle_openers(int), public.rosedle_bring(text, jsonb), public.rosedle_combine(text, text), public.sq_version(), public.sq_save_look(text, jsonb), public.sq_set_name(text, text), '
 		|| 'public.sq_share_card(text, jsonb), public.sq_hide_card(text), public.sq_profile(text)';
 begin
 	if exists (select 1 from pg_roles where rolname = 'anon') then

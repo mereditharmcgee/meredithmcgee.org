@@ -676,12 +676,12 @@ onPage((signal) => {
 	// marked with one of these codes, and with loose, any from before days
 	// were marked or from playing without a code.
 	function daysHere(codes: string[], loose: boolean) {
-		const out: { d: number; g: number; w: boolean }[] = [];
+		const out: { d: number; g: number; w: boolean; o?: string }[] = [];
 		for (const [d, v] of Object.entries(read<Record<string, unknown>>(LOG_KEY) ?? {})) {
-			const r = v as { g?: unknown; w?: unknown; c?: unknown } | null;
+			const r = v as { g?: unknown; w?: unknown; c?: unknown; o?: unknown } | null;
 			const day = Number(d);
 			if (!r || !Number.isInteger(day) || day < 1 || day > today || typeof r.g !== 'number' || typeof r.w !== 'boolean') continue;
-			if (typeof r.c === 'string' ? codes.includes(r.c) : loose) out.push({ d: day, g: r.g, w: r.w });
+			if (typeof r.c === 'string' ? codes.includes(r.c) : loose) out.push({ d: day, g: r.g, w: r.w, ...(typeof r.o === 'string' ? { o: r.o } : {}) });
 		}
 		return out;
 	}
@@ -839,14 +839,15 @@ onPage((signal) => {
 
 	// Fetches the players and the daily history together. The history only
 	// exists once the database has the December 2026 setup; without it the
-	// board shows Today alone, as before.
+	// board shows Today alone, as before. Opening words came later still, and
+	// without them the player cards just leave out the favorite starter.
 	async function loadBoard() {
 		if (!familyBoard || !me) return;
 		familyMsg(R.family.loading);
-		const [players, history] = await Promise.allSettled([sync.board(), sync.history(1)]);
+		const [players, history, openers] = await Promise.allSettled([sync.board(), sync.history(1), sync.openers(today)]);
 		if (signal.aborted) return;
 		if (players.status === 'rejected') return familyMsg(R.family.offline);
-		familyBoard.set(Array.isArray(players.value) ? players.value : [], history.status === 'fulfilled' && Array.isArray(history.value) ? history.value : null);
+		familyBoard.set(Array.isArray(players.value) ? players.value : [], history.status === 'fulfilled' && Array.isArray(history.value) ? history.value : null, openers.status === 'fulfilled' && Array.isArray(openers.value) ? openers.value : null);
 		familyMsg('');
 	}
 
@@ -1167,7 +1168,7 @@ onPage((signal) => {
 		// change whose it is.
 		const had = (log[String(game.day)] as { c?: unknown } | undefined)?.c;
 		const c = !fresh && typeof had === 'string' ? had : me?.code;
-		log[String(game.day)] = { g: game.guesses.length, w: game.status === 'won', ...(c ? { c } : {}) };
+		log[String(game.day)] = { g: game.guesses.length, w: game.status === 'won', o: game.guesses[0], ...(c ? { c } : {}) };
 		write(LOG_KEY, log);
 	}
 
