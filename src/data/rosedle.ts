@@ -184,6 +184,14 @@ export const ROSEDLE = {
 			avg: 'Avg',
 			streak: 'Streak',
 			best: 'Best streak',
+			// The word they open with most. Only finished days count, from when
+			// opening words started being saved.
+			starter: 'Favorite starter',
+			starterOne: '{word}, in {times} of {games} games.',
+			starterTie: 'A tie: {words}, {times} times each.',
+			starterMany: 'No favorite. {n} different words are tied at {times} times each.',
+			starterNone: 'A different word in all {n} games so far.',
+			starterSoon: 'Shows up after a few more games.',
 			guesses: 'Guesses',
 			badges: 'Badges',
 			noBadges: 'No badges yet.',

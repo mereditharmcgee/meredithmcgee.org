@@ -12,7 +12,7 @@ import { LAUNCH_DATE, ROSEDLE } from '../data/rosedle';
 import { paintPeople, personSlot } from './avatar';
 import { pointsChart, type ChartLine } from './rosedle-chart';
 import { shareText } from './share-text';
-import type { BoardRow, HistoryRow } from './rosedle-sync';
+import type { BoardRow, HistoryRow, OpenerRow } from './rosedle-sync';
 
 const F = ROSEDLE.family;
 const TRIES = 6;
@@ -173,6 +173,20 @@ export function champions(history: HistoryRow[], today: number, kind: 'week' | '
 	return out;
 }
 
+// A person's favorite opening word, in a sentence. A word is a favorite once
+// it's been used twice; two or three can tie.
+export function starterLine(openers: OpenerRow[], pid: string) {
+	const K = F.card;
+	const mine = openers.filter((o) => o.pid === pid);
+	const games = mine.reduce((s, o) => s + o.times, 0);
+	const most = Math.max(0, ...mine.map((o) => o.times));
+	if (most < 2) return games < 3 ? K.starterSoon : fill(K.starterNone, { n: games });
+	const top = mine.filter((o) => o.times === most).map((o) => o.word.toUpperCase()).sort();
+	if (top.length > 3) return fill(K.starterMany, { n: top.length, times: most });
+	if (top.length > 1) return fill(K.starterTie, { words: `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`, times: most });
+	return fill(K.starterOne, { word: top[0], times: most, games });
+}
+
 export function badgesOf(r: BoardRow, history: HistoryRow[], titles: { week: number; month: number } = { week: 0, month: 0 }) {
 	const dist = r.dist ?? [];
 	const out: { key: BadgeKey; count: number }[] = [];
@@ -215,6 +229,7 @@ export class FamilyBoard {
 	private rival: string | null = null;
 	private players: BoardRow[] = [];
 	private history: HistoryRow[] | null = null;
+	private openers: OpenerRow[] | null = null;
 	// Every finished week's and month's winners, newest first, worked out on each draw.
 	private weekChamps: Champion[] = [];
 	private monthChamps: Champion[] = [];
@@ -241,9 +256,10 @@ export class FamilyBoard {
 		return this.history !== null && this.players.length > 0 && this.players.every((r) => typeof r.pid === 'string' && Array.isArray(r.dist));
 	}
 
-	set(players: BoardRow[], history: HistoryRow[] | null) {
+	set(players: BoardRow[], history: HistoryRow[] | null, openers: OpenerRow[] | null = null) {
 		this.players = players;
 		this.history = history;
+		this.openers = openers;
 		if (this.card && !players.some((r) => r.pid === this.card)) this.card = null;
 		this.render();
 	}
@@ -840,6 +856,7 @@ export class FamilyBoard {
 			h('h3', { class: 'h4 rd-card-name', tabindex: '-1', 'data-focus': true }, this.head(pid, r.name), r.name, me ? h('span', { class: 'rd-you' }, ` (${F.you})`) : null, ...this.trophiesFor(pid)),
 			...(this.people ? [h('a', { class: 'textlink rd-profile-link', href: `/play/#p=${encodeURIComponent(pid)}` }, fill(F.profileLink, { name: r.name }))] : []),
 			stats,
+			...(this.openers ? [h('section', {}, h('h3', { class: 'label' }, K.starter), h('p', {}, starterLine(this.openers, pid)))] : []),
 			h('section', {}, h('h3', { class: 'label' }, K.guesses), chart),
 			h('section', {}, h('h3', { class: 'label' }, K.badges), badges),
 			lately,
